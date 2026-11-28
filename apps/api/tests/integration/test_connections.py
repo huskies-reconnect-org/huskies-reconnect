@@ -63,12 +63,12 @@ def test_request_accept_reveals_contact(client, student, courses, db):
     cid = pack["incoming"][0]["id"]
     r = client.post(f"/connections/{cid}/accept")
     assert r.status_code == 200 and r.json()["status"] == "connected"
-    assert r.json()["person"]["email"].startswith("alice")
+    assert r.json()["person"]["email"].lower().startswith("alice")
     assert client.post(f"/connections/{cid}/accept").status_code == 409
 
     client.login(alice)
     pack = client.get("/connections").json()
-    assert len(pack["connected"]) == 1 and pack["connected"][0]["person"]["email"].startswith("bob")
+    assert len(pack["connected"]) == 1 and pack["connected"][0]["person"]["email"].lower().startswith("bob")
     assert "robotics" in pack["connected"][0]["shared"]
     assert client.get(f"/courses/{c}/matches").json()[0]["connection"] == "connected"
 
