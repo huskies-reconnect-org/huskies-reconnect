@@ -31,8 +31,8 @@ Simplified or preloaded pieces are fine where they don't weaken that flow. Progr
 10. [x] **Small additions (cutoff Nov 28):** Leave course (API #33, button #34), red header and simple footer (#35), login-page motif (#36)
 11. [x] **Match the reference designs** (login, code screen, profile with avatar color and badge, paw motion): #38, #39. Footer and red header from #35 removed; motif from #36 replaced by the animated illustration.
 12. [x] **Connect loop** (#44): why you match, consent-based connection requests, Your Pack with reconnect nudges, class pulse, admin Impact. Live Nov 28.
-13. [ ] **Demo starting pack + real-only Impact:** presenter's pack pre-filled with demo students (Jordan/Priya from CS5200, Daniel/Ethan from CS5100, Aisha's request waiting); Impact excludes demo students everywhere; catch-up nudges sort first.
-   - [ ] Poornima approves → merge, then `reset_demo_connections.py --presenter … --yes` on production
+13. [x] **Demo starting pack + real-only Impact:** presenter's pack pre-filled with demo students (Jordan/Priya from CS5200, Daniel/Ethan from CS5100, Aisha's request waiting); Impact excludes demo students everywhere; catch-up nudges sort first.
+   - [x] Poornima approved → #46 merged, starting pack seeded on production (Nov 28)
    - [ ] Pilot week: Poornima invites 15–25 real NU classmates to sign up before Dec 5 (real Impact numbers)
 
 ## Deliberately out of scope for Dec 5
