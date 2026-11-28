@@ -57,7 +57,7 @@ def test_baseline_pack(migrated_db, db, embedder, make_user, client):
     from app.config import get_settings
     get_settings().match_min_similarity, old = -1.0, get_settings().match_min_similarity
     try:
-        maya = next(m for m in client.get(f"/courses/{cs5100}/matches").json() if m["full_name"] == "Maya Patel")
+        maya = next(m for m in client.get(f"/courses/{cs5100}/matches?limit=20").json() if m["full_name"] == "Maya Patel")
     finally:
         get_settings().match_min_similarity = old
     assert maya["connection"] == "none"
