@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import db
 from app.config import get_settings
-from app.routers import admin, connections, courses, health, icebreakers, insights, matches, users
+from app.routers import admin, been_there, connections, courses, health, icebreakers, insights, matches, users
 
 settings = get_settings()
 
@@ -38,3 +38,4 @@ app.include_router(icebreakers.router)
 app.include_router(admin.router)
 app.include_router(connections.router)
 app.include_router(insights.router)
+app.include_router(been_there.router)

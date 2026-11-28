@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from app.config import get_settings
 from app.db import get_conn
 from app.deps import get_current_user_id
-from app.icebreakers import (GenerationBlocked, GenerationError, GenerationRateLimited, Generator, Person,
+from app.icebreakers import (Ask, GenerationBlocked, GenerationError, GenerationRateLimited, Generator, Person,
                              get_generator)
 from app.safety import check_intro, check_reconnect_tone
 
@@ -91,10 +91,16 @@ async def draft_icebreaker(
     sender = Person(row["me_name"] or "A classmate", row["me_major"], row["me_interests"], row["me_goals"])
     classmate = Person(row["them_name"] or "Classmate", row["them_major"], row["them_interests"], row["them_goals"])
 
-    reconnecting = row["my_status"] == "alumni"
+    return await generate(generator, sender, classmate, row["course"], reconnecting=row["my_status"] == "alumni")
+
+
+async def generate(generator: Generator, sender: Person, classmate: Person, course: str, *,
+                   reconnecting: bool = False, ask: Ask | None = None) -> Icebreaker:
+    """Draft with Gemini, then our own checks; one retry if a draft is rejected."""
     for attempt in range(2):  # one retry if our own checks reject a draft
         try:
-            text = await generator.draft(sender, classmate, row["course"], reconnecting=reconnecting)
+            text = await generator.draft(sender, classmate, course, reconnecting=reconnecting,
+                                         **({"ask": ask} if ask else {}))
         except GenerationBlocked as e:
             log.info("icebreaker blocked by Gemini filter: %s", e)
             return Icebreaker(status="blocked", message=None, model=generator.model)
@@ -106,7 +112,7 @@ async def draft_icebreaker(
                                 headers={"Retry-After": str(wait)})
         except GenerationError as e:
             log.warning("icebreaker generation failed: %s", e)
-            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Couldn't draft an intro right now")
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Couldn't draft a message right now")
 
         result = check_intro(text)
         if result.ok and reconnecting:

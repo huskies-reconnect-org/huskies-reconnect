@@ -41,6 +41,24 @@ export type Course = {
   member_count: number;
   joined: boolean;
   membership: "active" | "alumni" | null;
+  open_to_help?: boolean | null;
+  help_note?: string | null;
+};
+
+/** Someone who took this course in an earlier semester and offered to help ("Been there"). */
+export type Helper = {
+  user_id: string;
+  full_name: string | null;
+  major: string | null;
+  grad_year: number | null;
+  avatar_color: string | null;
+  avatar_badge: string | null;
+  is_demo: boolean;
+  took: string;
+  help_note: string | null;
+  shared: string[];
+  connection: "none" | "pending_out" | "pending_in" | "connected";
+  connection_id: string | null;
 };
 
 export type Me = {

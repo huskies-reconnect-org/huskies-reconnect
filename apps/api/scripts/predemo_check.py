@@ -75,6 +75,13 @@ def main() -> int:
                                   (course_id,)).fetchall())
         check(set(statuses) == {"active"}, f"{DEMO_COURSE} is mid-semester (statuses: {statuses})",
               "a previous run left it ended: press 'Undo semester end' on the course page")
+        helpers = c.execute(
+            """select count(distinct h.user_id) from public.courses cur
+                 join public.courses past on past.code = cur.code and past.ends_on < cur.ends_on
+                 join public.course_members h on h.course_id = past.id and h.status = 'alumni' and h.open_to_help
+                where cur.id = %s""", (course_id,)).fetchone()[0]
+        check(helpers >= 2, f"Been there in {DEMO_COURSE}: {helpers} helpers (want 2+)",
+              "python scripts/seed_demo.py --yes")
 
         if not args.presenter:
             print("\nPresenter: skipped (pass --presenter you@northeastern.edu)")

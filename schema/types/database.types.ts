@@ -72,19 +72,25 @@ export type Database = {
       course_members: {
         Row: {
           course_id: string
+          help_note: string | null
           joined_at: string
+          open_to_help: boolean
           status: string
           user_id: string
         }
         Insert: {
           course_id: string
+          help_note?: string | null
           joined_at?: string
+          open_to_help?: boolean
           status?: string
           user_id: string
         }
         Update: {
           course_id?: string
+          help_note?: string | null
           joined_at?: string
+          open_to_help?: boolean
           status?: string
           user_id?: string
         }

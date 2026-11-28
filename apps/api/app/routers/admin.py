@@ -45,7 +45,12 @@ async def change_semester(
     async with conn.transaction():
         if not await (await conn.execute("select 1 from public.courses where id = %s", (course_id,))).fetchone():
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
+        # Undo also withdraws any "Been there" offers made while the course was ended.
         cur = await conn.execute(
-            "update public.course_members set status = %s where course_id = %s and status <> %s",
-            (new_status, course_id, new_status))
+            """update public.course_members
+                  set status = %(s)s,
+                      open_to_help = open_to_help and %(s)s = 'alumni',
+                      help_note = case when %(s)s = 'alumni' then help_note end
+                where course_id = %(c)s and status <> %(s)s""",
+            {"s": new_status, "c": course_id})
     return SemesterResult(course_id=course_id, status=new_status, members_updated=cur.rowcount)

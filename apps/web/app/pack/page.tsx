@@ -205,9 +205,11 @@ export default function PackPage() {
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="rounded-full bg-blush px-2.5 py-1 font-display text-sm font-bold text-husky-deep">{course.code}</span>
                   <span className="text-sm text-muted">{course.title}</span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${course.my_membership === "alumni" ? "bg-ink text-white" : "bg-[#e9f5ee] text-[#1f5a3a]"}`}>
-                    {course.my_membership === "alumni" ? "Alumni group" : "This semester"}
-                  </span>
+                  {course.my_membership && (
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${course.my_membership === "alumni" ? "bg-ink text-white" : "bg-[#e9f5ee] text-[#1f5a3a]"}`}>
+                      {course.my_membership === "alumni" ? "Alumni group" : "This semester"}
+                    </span>
+                  )}
                 </div>
                 <ul className="grid gap-3 md:grid-cols-2">
                   {list.map((c) => (

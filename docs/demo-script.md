@@ -1,6 +1,6 @@
 # Demo script: NU Launch Labs showcase, Dec 5
 
-About **5 minutes** of clicking and talking. For a 2-minute slot, skip steps 3, 4 and 7.
+About **6 minutes** of clicking and talking. For a 2-minute slot, skip steps 3, 4 and 8.
 Live site: https://huskies-reconnect.vercel.app
 
 ## Before you present (T-10 min)
@@ -14,7 +14,7 @@ Live site: https://huskies-reconnect.vercel.app
 2. **Sign in ahead of time** in the browser you'll present from. Don't depend on a login email arriving on stage.
 3. Open two tabs: **Home** (signed in) and **/login** (to show the NU-only rule).
 4. Your profile should already mention specific AI/ML interests, and you should already be in **CS5100**, so matches appear (the check verifies both).
-5. Budget: Gemini's free tier allows **15 AI calls per minute for the whole app**. Plan on 3–4 drafts total (Draft intro, Draft a catch-up), and don't spam Regenerate. Connecting, Pack, pulse and Impact use no AI.
+5. Budget: Gemini's free tier allows **15 AI calls per minute for the whole app**. Plan on 4–5 drafts total (Draft intro, Ask Rohan, Draft a catch-up), and don't spam Regenerate. Connecting, Pack, pulse and Impact use no AI.
 
 ## The flow
 
@@ -26,13 +26,14 @@ Live site: https://huskies-reconnect.vercel.app
 | 4 | **Your courses** → **CS5100 → See classmates**. Point at the **CS5100 pulse** card | "Here's what the class is into and looking for. It's anonymous: a theme only shows when at least two classmates share it." |
 | 5 | Point at **Strong / Good / Possible**, **Why you match** and a **Demo profile** tag | "Classmates are ranked by how much you actually have in common, and every match says why: shared interests, shared goals. No black box. These are seeded demo students, and they're labeled honestly." |
 | 6 | **Draft intro** on **Maya** → **Send to Maya** | "It drafts a short intro from what you share, and every draft passes three safety layers. Then you send it as a connection request. Nobody's email is shown until both people say yes, and a 'not now' is never shown to the sender." Maya is a demo student, so she accepts instantly. |
-| 7 | **Pack** in the header (red badge = 1 waiting) | "Your pack is everyone you've connected with, by course: Maya just joined it. That's the network that's supposed to survive finals. And look at the top: **'CS5200 has ended. Catch up with Jordan?'** That class finished, but the connection didn't." Click **Draft a catch-up** once to show the reconnecting tone. Then on **Aisha's** request: **Accept and share contact**. "Consent both ways: Aisha only sees my email now." |
-| 8 | *(optional, if time)* Back to **CS5100** → **Simulate semester end** (dashed "Demo controls" box), then **Pack** | "And this is what happens to every class at the end of the semester: CS5100 becomes an alumni group, and Maya turns into a 'catch up' nudge." |
-| 9 | *(no click)* | "Match, connect with consent, stay connected, reconnect at the right moment. Live on Vercel, Render, Supabase and Gemini." (If asked about traction or business model: **Impact** link on Home.) |
+| 7 | Still on CS5100: the **Been there** tab → **Ask Rohan about CS5100** → **Send question** | "Every semester, students start a course knowing nobody who's taken it. These Huskies took CS5100 last spring and said they're happy to help. One tap drafts a specific question from what they offered to help with, and it goes through the same consent flow." |
+| 8 | **Pack** in the header (red badge = 1 waiting) | "Your pack is everyone you've connected with, by course: Maya just joined it. That's the network that's supposed to survive finals. And look at the top: **'CS5200 has ended. Catch up with Jordan?'** That class finished, but the connection didn't." Click **Draft a catch-up** once to show the reconnecting tone. Then on **Aisha's** request: **Accept and share contact**. "Consent both ways: Aisha only sees my email now." |
+| 9 | Back to **CS5100** → **Simulate semester end** (dashed "Demo controls" box) → type "the search project" → **Yes, I'll help** | "And here's the loop. When my semester ends, CS5100 becomes my alumni group, and I'm asked to help the next class. Next spring, I'm the one under Been there. Every semester adds helpers for the one after it." |
+| 10 | *(no click)* | "Match, connect with consent, ask someone who's been there, stay connected, reconnect at the right moment. Live on Vercel, Render, Supabase and Gemini." (If asked about traction or business model: **Impact** link on Home.) |
 
 **Right after the demo:**
-1. If you did step 8, press **Undo semester end** on **CS5100** (never on CS5200: your pack's "catch up with Jordan" depends on CS5200 staying ended).
-2. Reset your pack to its starting point, so Maya shows **Connect** again and Aisha's request is waiting again:
+1. Press **Undo semester end** on **CS5100**; this also withdraws your "I'll help" offer. Never press it on CS5200: your pack's "catch up with Jordan" depends on CS5200 staying ended.
+2. Reset your pack to its starting point, so Maya shows **Connect** again, Rohan shows **Ask** again and Aisha's request is waiting again:
    ```bash
    python scripts/reset_demo_connections.py --presenter <your NU email> --yes
    ```
@@ -57,5 +58,6 @@ Live site: https://huskies-reconnect.vercel.app
 - **How is matching done?** Gemini embeddings of interests and goals (768 dimensions) in Postgres with pgvector, cosine similarity within the course, and a relevance bar of 0.82.
 - **What stops spam or abuse?** NU-only sign-in, a per-user limit of 10 AI drafts per 10 minutes, safety checks on every draft, and the student copies and sends the message themselves; nothing is sent automatically.
 - **Is my data shared?** Classmates see your name, major, interests and goals. Your email is shown only to someone you've both agreed to connect with.
+- **What's Been there?** Students who finished a course opt in to help the next class, with a short "ask me about" note. Later students see them on the course page and ask through the same consent-based request. It grows by itself: every semester's alumni become the next semester's helpers.
 - **Are the Impact numbers real?** Yes: real signed-up students only. Demo profiles and anything they touch are excluded.
 - **What happens at semester end?** The course becomes an alumni group; former classmates still see each other and intros switch to reconnecting. (A scheduler would do this automatically; the demo uses a button.)

@@ -18,19 +18,21 @@ def test_seed_creates_flagged_matchable_students(migrated_db, db, embedder):
     rows = db.execute("""select count(*), bool_and(is_demo), bool_and(embedding is not null),
                                 bool_and(email like 'demo.%%@northeastern.edu')
                            from public.users""").fetchone()
-    assert rows == (8, True, True, True)
+    assert rows == (len(demo_seed.STUDENTS), True, True, True)
     banned = db.execute("select bool_and(banned_until > now() + interval '50 years') from auth.users").fetchone()[0]
     assert banned is True
     cs6120 = db.execute("""select count(*) from public.course_members m join public.courses c on c.id = m.course_id
-                            where c.code = 'CS6120'""").fetchone()[0]
+                            where c.code = 'CS6120' and c.term = '2026FA'""").fetchone()[0]
     assert cs6120 == 2
 
 
 def test_seed_is_idempotent(migrated_db, db, embedder):
     _run(demo_seed.seed, migrated_db, embedder)
     _run(demo_seed.seed, migrated_db, embedder)
-    assert db.execute("select count(*) from public.users").fetchone()[0] == 8
-    assert db.execute("select count(*) from public.course_members").fetchone()[0] == 10
+    n_members = sum(len(s.courses) + len(s.helps) for s in demo_seed.STUDENTS)
+    assert db.execute("select count(*) from public.users").fetchone()[0] == len(demo_seed.STUDENTS)
+    assert db.execute("select count(*) from public.course_members").fetchone()[0] == n_members
+    assert db.execute("select count(*) from public.courses where term = %s", (demo_seed.PAST_TERM,)).fetchone()[0] == 2
 
 
 def test_embedding_failure_writes_nothing(migrated_db, db, embedder):
@@ -43,7 +45,7 @@ def test_embedding_failure_writes_nothing(migrated_db, db, embedder):
 def test_remove_deletes_only_demo_users(migrated_db, db, embedder, make_user):
     real = make_user("real")
     _run(demo_seed.seed, migrated_db, embedder)
-    assert _run(demo_seed.remove, migrated_db) == 8
+    assert _run(demo_seed.remove, migrated_db) == len(demo_seed.STUDENTS)
     remaining = [r[0] for r in db.execute("select id::text from public.users").fetchall()]
     assert remaining == [real]
 
