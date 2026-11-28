@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { api, type Icebreaker, type Match } from "@/lib/api";
+import Link from "next/link";
+import { api, PACK_UPDATED, type Connection, type Icebreaker, type Match } from "@/lib/api";
 import { Avatar } from "@/components/Avatar";
 import { PawLoader } from "@/components/PawLogo";
 import { splitInterests } from "@/lib/avatar";
@@ -54,6 +55,11 @@ export function MatchCard({ courseId, match: m }: { courseId: string; match: Mat
   const [draft, setDraft] = useState<Draft>({ kind: "idle" });
   const [copied, setCopied] = useState(false);
   const [edited, setEdited] = useState<string | null>(null);
+  const [link, setLink] = useState<{ state: NonNullable<Match["connection"]>; id: string | null }>({
+    state: m.connection ?? "none", id: m.connection_id ?? null,
+  });
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   const typed = useTypedText(draft.kind === "ok" ? draft.message : null);
   const message = edited ?? typed.text;
@@ -85,6 +91,37 @@ export function MatchCard({ courseId, match: m }: { courseId: string; match: Mat
     }
   }
 
+  async function connect(message?: string) {
+    setLinkBusy(true);
+    setLinkError(null);
+    try {
+      const c = await api<Connection>(`/courses/${courseId}/matches/${m.user_id}/connect`, {
+        method: "POST", body: JSON.stringify({ message: message?.trim() || null }),
+      });
+      setLink({ state: c.status === "connected" ? "connected" : c.direction === "outgoing" ? "pending_out" : "pending_in", id: c.id });
+      window.dispatchEvent(new Event(PACK_UPDATED));
+    } catch (e) {
+      setLinkError((e as Error).message);
+    } finally {
+      setLinkBusy(false);
+    }
+  }
+
+  async function accept() {
+    if (!link.id) return connect();
+    setLinkBusy(true);
+    setLinkError(null);
+    try {
+      await api<Connection>(`/connections/${link.id}/accept`, { method: "POST" });
+      setLink({ ...link, state: "connected" });
+      window.dispatchEvent(new Event(PACK_UPDATED));
+    } catch (e) {
+      setLinkError((e as Error).message);
+    } finally {
+      setLinkBusy(false);
+    }
+  }
+
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -97,6 +134,31 @@ export function MatchCard({ courseId, match: m }: { courseId: string; match: Mat
   const s = STRENGTH[m.strength];
   const tags = splitInterests(m.interests);
   const firstName = (m.full_name ?? "").split(" ")[0] || "your classmate";
+  const introReady = draft.kind === "ok" && !(typed.typing && edited === null);
+  const secondary = "inline-flex min-h-11 items-center gap-2 rounded-lg border border-field bg-white px-4 text-sm font-semibold text-ink disabled:opacity-50";
+
+  const linkStatus = (
+    <>
+      {link.state === "pending_out" && (
+        <span className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-sand px-4 text-sm font-semibold text-muted">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-2"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" strokeLinecap="round" /></svg>
+          Request sent
+        </span>
+      )}
+      {link.state === "pending_in" && (
+        <button onClick={accept} disabled={linkBusy}
+          className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 text-sm font-semibold text-white disabled:opacity-50">
+          {linkBusy ? "Accepting…" : `${firstName} wants to connect · Accept`}
+        </button>
+      )}
+      {link.state === "connected" && (
+        <Link href="/pack" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#e9f5ee] px-4 text-sm font-semibold text-[#1f5a3a]">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-[2.4]"><path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          In your pack{m.is_demo ? " (demo: accepted automatically)" : ""}
+        </Link>
+      )}
+    </>
+  );
 
   return (
     <li className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 sm:p-6">
@@ -146,13 +208,38 @@ export function MatchCard({ courseId, match: m }: { courseId: string; match: Mat
         </div>
       )}
 
-      {draft.kind === "idle" && (
-        <button
-          onClick={draftIntro}
-          className="self-start rounded-lg bg-husky px-4 py-3 text-sm font-semibold text-white hover:bg-husky-deep"
-        >
-          Draft intro
-        </button>
+      {m.shared && m.shared.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted">Why you match</span>
+          <ul className="flex flex-wrap gap-2">
+            {m.shared.map((reason) => (
+              <li key={reason} className="flex items-center gap-1.5 rounded-full bg-blush px-3 py-1.5 text-sm font-medium text-husky-ink">
+                <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 fill-none stroke-current stroke-[2.6]"><path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                {reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {(draft.kind === "idle" || link.state !== "none") && draft.kind !== "ok" && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          {draft.kind === "idle" && (
+            <button
+              onClick={draftIntro}
+              className="inline-flex min-h-11 items-center rounded-lg bg-husky px-4 text-sm font-semibold text-white hover:bg-husky-deep"
+            >
+              Draft intro
+            </button>
+          )}
+          {link.state === "none" && draft.kind === "idle" && (
+            <button onClick={() => connect()} disabled={linkBusy} className={secondary}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-2"><circle cx="9" cy="8" r="3.5" /><path d="M3 19c0-3.3 2.7-5 6-5s6 1.7 6 5M18 8v6M15 11h6" strokeLinecap="round" /></svg>
+              {linkBusy ? "Sending…" : "Connect"}
+            </button>
+          )}
+          {linkStatus}
+        </div>
       )}
 
       {draft.kind === "loading" && (
@@ -179,10 +266,20 @@ export function MatchCard({ courseId, match: m }: { courseId: string; match: Mat
             />
           </label>
           <div className="flex flex-wrap items-center gap-2.5">
+            {link.state === "none" ? (
+              <button
+                onClick={() => connect(message)}
+                disabled={!introReady || linkBusy}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-husky px-4 text-sm font-semibold text-white hover:bg-husky-deep disabled:opacity-50"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-2"><path d="M4 12 20 4l-5 16-3.5-6.5z" strokeLinejoin="round" /></svg>
+                {linkBusy ? "Sending…" : `Send to ${firstName}`}
+              </button>
+            ) : linkStatus}
             <button
               onClick={() => copy(message)}
-              disabled={typed.typing && edited === null}
-              className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 text-sm font-semibold text-white disabled:opacity-50"
+              disabled={!introReady}
+              className={secondary}
             >
               {copied ? "Copied" : "Copy"}
             </button>
@@ -200,7 +297,16 @@ export function MatchCard({ courseId, match: m }: { courseId: string; match: Mat
               AI-drafted and safety-checked. Edit it to sound like you before sending.
             </p>
           </div>
+          {link.state === "none" && (
+            <p className="text-xs text-muted">
+              Sends a connection request with this message. Your contact details are shared only if {firstName} accepts.
+            </p>
+          )}
         </div>
+      )}
+
+      {linkError && (
+        <p role="alert" className="rounded-xl border border-[#ead9a6] bg-[#fdf6e3] px-4 py-3 text-sm text-[#4a3c0b]">{linkError}</p>
       )}
 
       {draft.kind === "blocked" && (

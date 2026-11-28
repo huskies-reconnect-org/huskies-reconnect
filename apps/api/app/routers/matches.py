@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.config import get_settings
 from app.db import get_conn
 from app.deps import get_current_user_id
+from app.insights import shared_reasons
 
 router = APIRouter(prefix="/courses", tags=["matches"])
 
@@ -25,6 +26,9 @@ class Match(BaseModel):
     similarity: float
     strength: Literal["strong", "good", "possible"]
     is_demo: bool
+    shared: list[str] = []  # why you match, e.g. ["NLP & LLMs", "Both want a study group"]
+    connection: Literal["none", "pending_out", "pending_in", "connected"] = "none"
+    connection_id: UUID | None = None
 
 
 # Operator is schema-qualified so this works whatever the search_path is.
@@ -84,7 +88,32 @@ async def course_matches(
             "limit": limit,
         })
         rows = await cur.fetchall()
-    return [Match(**r, strength=strength(r["similarity"])) for r in rows]
+        await cur.execute("select interests, goals from public.users where id = %s", (user_id,))
+        me = await cur.fetchone()
+        await cur.execute(
+            """select id, status, requester_id::text as requester,
+                      case when requester_id = %(me)s then addressee_id else requester_id end::text as other
+                 from public.connections
+                where %(me)s in (requester_id, addressee_id)
+                  and (case when requester_id = %(me)s then addressee_id else requester_id end) = any(%(others)s)""",
+            {"me": user_id, "others": [r["user_id"] for r in rows]})
+        links = {c["other"]: c for c in await cur.fetchall()}
+
+    def link_state(other: str) -> tuple[str, UUID | None]:
+        c = links.get(other)
+        if c is None or (c["status"] == "declined" and c["requester"] != user_id):
+            return "none", None  # a request I declined doesn't follow me around
+        if c["status"] == "accepted":
+            return "connected", c["id"]
+        return ("pending_out" if c["requester"] == user_id else "pending_in"), c["id"]
+
+    out = []
+    for r in rows:
+        state, cid = link_state(str(r["user_id"]))
+        out.append(Match(**r, strength=strength(r["similarity"]),
+                         shared=shared_reasons(me["interests"], me["goals"], r["interests"], r["goals"]),
+                         connection=state, connection_id=cid))
+    return out
 
 
 def strength(similarity: float) -> Literal["strong", "good", "possible"]:

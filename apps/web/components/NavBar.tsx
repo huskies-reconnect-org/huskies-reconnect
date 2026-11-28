@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { api, type Me } from "@/lib/api";
+import { api, PACK_UPDATED, type Me, type PackSummary } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { Avatar } from "@/components/Avatar";
 import { Wordmark } from "@/components/PawLogo";
@@ -19,6 +19,7 @@ function nameFromEmail(email: string | undefined): string {
 const LINKS = [
   { href: "/", label: "Home" },
   { href: "/courses", label: "Courses" },
+  { href: "/pack", label: "Pack" },
 ];
 
 export function NavBar() {
@@ -26,6 +27,7 @@ export function NavBar() {
   const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
   const [me, setMe] = useState<Me | null>(null);
+  const [incoming, setIncoming] = useState(0);
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -45,6 +47,15 @@ export function NavBar() {
     window.addEventListener(PROFILE_UPDATED, onUpdate);
     return () => window.removeEventListener(PROFILE_UPDATED, onUpdate);
   }, [userId]);
+
+  // Requests waiting for you, shown as a badge on Pack. Refreshed on navigation and on changes.
+  useEffect(() => {
+    if (!userId) return;
+    const refresh = () => api<PackSummary>("/connections/summary").then((s) => setIncoming(s.incoming)).catch(() => {});
+    refresh();
+    window.addEventListener(PACK_UPDATED, refresh);
+    return () => window.removeEventListener(PACK_UPDATED, refresh);
+  }, [userId, pathname]);
 
   useEffect(() => setOpen(false), [pathname]);
 
@@ -92,6 +103,12 @@ export function NavBar() {
                 }`}
               >
                 {l.label}
+                {l.href === "/pack" && incoming > 0 && (
+                  <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-husky px-1.5 text-xs font-bold text-white">
+                    {incoming}
+                    <span className="sr-only"> new requests</span>
+                  </span>
+                )}
               </Link>
             );
           })}

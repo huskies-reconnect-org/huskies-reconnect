@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, type Me } from "@/lib/api";
+import { api, type Me, type PackSummary } from "@/lib/api";
 import { useRequireSession } from "@/lib/useSession";
 import { MotionQuote } from "@/components/MotionQuote";
 import { HighFiveHuskies } from "@/components/HighFiveHuskies";
@@ -11,10 +11,12 @@ export default function Home() {
   const session = useRequireSession();
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pack, setPack] = useState<PackSummary | null>(null);
 
   useEffect(() => {
     if (!session) return;
     api<Me>("/me").then(setMe).catch((e: Error) => setError(e.message));
+    api<PackSummary>("/connections/summary").then(setPack).catch(() => {});
   }, [session]);
 
   if (!session) return null;
@@ -48,7 +50,7 @@ export default function Home() {
         <HighFiveHuskies className="-my-4 [zoom:0.85] sm:[zoom:1]" />
       </section>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Link
           href="/courses"
           className="group flex flex-col gap-3 rounded-2xl bg-husky p-6 text-white transition-colors hover:bg-husky-deep"
@@ -60,6 +62,28 @@ export default function Home() {
           <span className="font-display text-2xl font-bold">Your courses</span>
           <span className="text-[15px] text-white/85">Join your classes and see the classmates worth meeting.</span>
           <span className="mt-auto pt-2 text-sm font-semibold">Open →</span>
+        </Link>
+        <Link
+          href="/pack"
+          className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-6 transition-shadow hover:shadow-[0_8px_24px_rgba(26,26,26,0.07)]"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-8 w-8 fill-none stroke-ink stroke-2">
+            <circle cx="8" cy="9" r="3" />
+            <circle cx="16" cy="9" r="3" />
+            <path d="M2.5 19c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5M13 15c.9-.3 1.9-.5 3-.5 3 0 5.5 1.5 5.5 4.5" strokeLinecap="round" />
+          </svg>
+          <span className="flex items-center gap-2 font-display text-2xl font-bold">
+            Your pack
+            {pack && pack.incoming > 0 && (
+              <span className="rounded-full bg-husky px-2 py-0.5 font-sans text-xs font-bold text-white">{pack.incoming} new</span>
+            )}
+          </span>
+          <span className="text-[15px] text-muted">
+            {pack && pack.connected > 0
+              ? `${pack.connected} ${pack.connected === 1 ? "connection" : "connections"} that last beyond the semester.`
+              : "Classmates you connect with stay here, semester after semester."}
+          </span>
+          <span className="mt-auto pt-2 text-sm font-semibold text-husky-deep">Open →</span>
         </Link>
         <Link
           href="/profile"
@@ -77,6 +101,11 @@ export default function Home() {
         </Link>
       </div>
 
+      {me?.is_admin && (
+        <Link href="/impact" className="inline-flex min-h-11 items-center gap-2 self-start rounded-lg border border-dashed border-field px-4 text-sm font-semibold text-muted hover:text-ink">
+          Impact dashboard (admins) →
+        </Link>
+      )}
     </main>
   );
 }

@@ -77,6 +77,7 @@ def main() -> int:
         return 1
 
     original_admins = settings.admin_emails
+    created_connection: str | None = None
     app.dependency_overrides[get_current_user_id] = lambda: ACTOR.id
     try:
         with TestClient(app) as c:
@@ -149,10 +150,46 @@ def main() -> int:
                 print(f"       “{body['message']}”")
             r = c.post(f"/courses/{ids[MATCH_CODE]}/semester", json={"action": "reset"})
             check(r.status_code == 200 and r.json()["status"] == "active", "undo semester end")
+
+            print("\n6. Connect, pack, pulse, impact")
+            target = next((m for m in matches if m["is_demo"]), top)
+            existing = db.execute(
+                """select 1 from public.connections where least(requester_id, addressee_id) = least(%s::uuid, %s::uuid)
+                     and greatest(requester_id, addressee_id) = greatest(%s::uuid, %s::uuid)""",
+                (ACTOR.id, target["user_id"], ACTOR.id, target["user_id"])).fetchone()
+            check(all("shared" in m and "connection" in m for m in matches), "matches say why you match and connection state")
+            if existing:
+                print(f"       skipped connect: {target['full_name']} already has a connection with the actor")
+            else:
+                url = f"/courses/{ids[MATCH_CODE]}/matches/{target['user_id']}/connect"
+                r = c.post(url, json={"message": "email me at someone@gmail.com"})
+                check(r.status_code == 422, "request carrying an email address is blocked", f"{r.status_code}")
+                r = c.post(url, json={"message": f"Hi {target['full_name'].split()[0]}, want to study together?"})
+                body = r.json()
+                created_connection = body.get("id")
+                want = "connected" if target["is_demo"] else "pending"
+                check(r.status_code == 200 and body["status"] == want, f"connect with {target['full_name']} ({want})",
+                      f"{r.status_code} {body.get('status')}")
+                check((body["person"]["email"] is not None) == (want == "connected"), "email shared only once connected")
+                pack = c.get("/connections").json()
+                listed = [x["id"] for x in pack["connected"] + pack["outgoing"]]
+                check(created_connection in listed, "connection shows in the pack")
+                state = {m["user_id"]: m["connection"] for m in c.get(f"/courses/{ids[MATCH_CODE]}/matches?limit=10").json()}
+                check(state.get(target["user_id"]) == ("connected" if want == "connected" else "pending_out"),
+                      "match card reflects the connection")
+            r = c.get(f"/courses/{ids[MATCH_CODE]}/pulse")
+            check(r.status_code == 200 and r.json()["members"] > 0, "class pulse", f"{r.status_code} {r.json().get('interests', '')}")
+            check(c.get("/admin/impact").status_code == 200, "impact (admin granted in-process)")
+            settings.admin_emails = original_admins
+            check(c.get("/admin/impact").status_code == 403, "impact refused for non-admins")
     finally:
         settings.admin_emails = original_admins
         app.dependency_overrides.clear()
         print("\nCleanup")
+        if created_connection:
+            db.execute("delete from public.connections where id = %s", (created_connection,))
+            check(db.execute("select 1 from public.connections where id = %s", (created_connection,)).fetchone() is None,
+                  "test connection removed")
         db.execute("delete from public.course_members where user_id = %s and course_id = %s",
                    (ACTOR.id, ids[JOIN_CODE]))
         for user_id, status in snapshot:

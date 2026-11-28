@@ -89,7 +89,7 @@ def test_response_fields(client, student, course):
     client.login(me)
     m = client.get(f"/courses/{course}/matches").json()[0]
     assert set(m) == {"user_id", "full_name", "major", "grad_year", "interests", "goals", "similarity",
-                      "strength", "is_demo", "avatar_color", "avatar_badge"}
+                      "strength", "is_demo", "avatar_color", "avatar_badge", "shared", "connection", "connection_id"}
     assert "email" not in m
     assert m["avatar_color"] is None and m["avatar_badge"] is None
 

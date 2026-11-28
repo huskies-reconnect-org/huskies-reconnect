@@ -1,0 +1,114 @@
+"""Class pulse for students and an impact view for admins. Aggregates only."""
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from psycopg import AsyncConnection
+from psycopg.rows import dict_row
+from pydantic import BaseModel
+
+from app.db import get_conn
+from app.deps import get_current_user_id
+from app.insights import class_pulse
+from app.routers.admin import require_admin
+
+router = APIRouter(tags=["insights"])
+
+MIN_GROUP = 2  # a theme shows only when at least this many students share it
+
+
+class Theme(BaseModel):
+    label: str
+    count: int
+
+
+class Pulse(BaseModel):
+    members: int
+    with_profiles: int
+    interests: list[Theme]
+    goals: list[Theme]
+    connections: int
+
+
+@router.get("/courses/{course_id}/pulse", response_model=Pulse)
+async def pulse(course_id: UUID, me: str = Depends(get_current_user_id),
+                conn: AsyncConnection = Depends(get_conn)) -> Pulse:
+    """What this class is into, for members only, anonymized (themes need MIN_GROUP students)."""
+    my_status = await (await conn.execute(
+        "select status from public.course_members where course_id = %s and user_id = %s", (course_id, me))).fetchone()
+    if my_status is None:
+        exists = await (await conn.execute("select 1 from public.courses where id = %s", (course_id,))).fetchone()
+        raise HTTPException(status.HTTP_403_FORBIDDEN if exists else status.HTTP_404_NOT_FOUND,
+                            "Join this course to see its pulse" if exists else "Course not found")
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            """select u.interests, u.goals from public.course_members m join public.users u on u.id = m.user_id
+                where m.course_id = %s and m.status = %s""", (course_id, my_status[0]))
+        profiles = await cur.fetchall()
+        await cur.execute("select count(*) as n from public.connections where course_id = %s and status = 'accepted'",
+                          (course_id,))
+        connections = (await cur.fetchone())["n"]
+    complete = [(p["interests"], p["goals"]) for p in profiles if p["interests"] and p["goals"]]
+    themes = class_pulse(complete, MIN_GROUP)
+    return Pulse(members=len(profiles), with_profiles=len(complete), connections=connections,
+                 interests=themes["interests"], goals=themes["goals"])
+
+
+class CourseImpact(BaseModel):
+    code: str
+    members: int
+    connections: int
+
+
+class Impact(BaseModel):
+    students: int
+    profiles_complete: int
+    demo_students: int
+    courses_in_use: int
+    requests_sent: int
+    connections: int
+    acceptance_rate: float | None
+    outlived_semester: int  # connections whose course has ended for both students
+    cross_course: int  # connected pairs who share more than one course
+    top_courses: list[CourseImpact]
+
+
+@router.get("/admin/impact", response_model=Impact)
+async def impact(_: str = Depends(require_admin), conn: AsyncConnection = Depends(get_conn)) -> Impact:
+    """Traction numbers for the pitch. Admins only (ADMIN_EMAILS)."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            """select count(*) filter (where not is_demo) as students,
+                      count(*) filter (where not is_demo and embedding is not null) as profiles_complete,
+                      count(*) filter (where is_demo) as demo_students
+                 from public.users""")
+        users = await cur.fetchone()
+        await cur.execute("select count(distinct course_id) as n from public.course_members")
+        courses = (await cur.fetchone())["n"]
+        await cur.execute(
+            """select count(*) as sent,
+                      count(*) filter (where status = 'accepted') as accepted,
+                      count(*) filter (where status <> 'pending') as answered,
+                      count(*) filter (where status = 'accepted' and exists (
+                          select 1 from public.course_members a, public.course_members b
+                           where a.course_id = c.course_id and a.user_id = c.requester_id and a.status = 'alumni'
+                             and b.course_id = c.course_id and b.user_id = c.addressee_id and b.status = 'alumni'
+                      )) as outlived,
+                      count(*) filter (where status = 'accepted' and (
+                          select count(*) from public.course_members a join public.course_members b
+                              on b.course_id = a.course_id and b.user_id = c.addressee_id
+                           where a.user_id = c.requester_id) > 1) as cross_course
+                 from public.connections c""")
+        c = await cur.fetchone()
+        await cur.execute(
+            """select co.code, count(distinct m.user_id) as members,
+                      (select count(*) from public.connections x where x.course_id = co.id and x.status = 'accepted') as connections
+                 from public.courses co join public.course_members m on m.course_id = co.id
+                group by co.id, co.code order by connections desc, members desc, co.code limit 5""")
+        top = await cur.fetchall()
+    return Impact(
+        students=users["students"], profiles_complete=users["profiles_complete"], demo_students=users["demo_students"],
+        courses_in_use=courses, requests_sent=c["sent"], connections=c["accepted"],
+        acceptance_rate=(c["accepted"] / c["answered"]) if c["answered"] else None,
+        outlived_semester=c["outlived"], cross_course=c["cross_course"],
+        top_courses=[CourseImpact(**t) for t in top],
+    )

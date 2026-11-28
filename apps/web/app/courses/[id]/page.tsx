@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, ApiError, type Course, type Match, type Me } from "@/lib/api";
 import { useRequireSession } from "@/lib/useSession";
+import { ClassPulse } from "@/components/ClassPulse";
 import { LeaveCourse } from "@/components/LeaveCourse";
 import { MatchCard } from "@/components/MatchCard";
 import { PawIcon, PawLoader } from "@/components/PawLogo";
@@ -140,6 +141,7 @@ export default function CourseMatchesPage() {
       )}
 
       <main className="mx-auto flex max-w-5xl flex-col gap-4 px-4 pb-16 pt-7 sm:px-6">
+        {course?.joined && <ClassPulse courseId={id} code={course.code} alumni={alumni} />}
         {state.kind === "loading" && (
           <div className="flex flex-col gap-4">
             {[0, 1].map((i) => (
