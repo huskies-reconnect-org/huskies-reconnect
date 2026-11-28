@@ -102,6 +102,12 @@ def main() -> int:
                      "min": s.match_min_similarity}).fetchone()[0]
                 check(n_matches >= 2, f"presenter has {n_matches} matches in {DEMO_COURSE} (want 2+)",
                       "make interests/goals more specific to AI/ML topics in /profile")
+                leftover = c.execute(
+                    """select count(*) from public.connections x join public.users d on d.is_demo
+                          and d.id = case when x.requester_id = %(me)s then x.addressee_id else x.requester_id end
+                        where %(me)s in (x.requester_id, x.addressee_id)""", {"me": uid}).fetchone()[0]
+                check(leftover == 0, f"no leftover connections with demo students ({leftover})",
+                      f"python scripts/reset_demo_connections.py --presenter {args.presenter} --yes")
 
     print("\nReminders: Gemini free tier = 15 drafts/min for the whole app; don't spam Regenerate.")
     print(f"\n{'GO' if not problems else 'NO-GO'}")
