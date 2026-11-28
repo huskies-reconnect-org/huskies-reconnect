@@ -78,6 +78,7 @@ def main() -> int:
 
     original_admins = settings.admin_emails
     created_connection: str | None = None
+    created_ask: str | None = None
     app.dependency_overrides[get_current_user_id] = lambda: ACTOR.id
     try:
         with TestClient(app) as c:
@@ -182,14 +183,34 @@ def main() -> int:
             check(c.get("/admin/impact").status_code == 200, "impact (admin granted in-process)")
             settings.admin_emails = original_admins
             check(c.get("/admin/impact").status_code == 403, "impact refused for non-admins")
+
+            print("\n7. Been there")
+            r = c.get(f"/courses/{ids[MATCH_CODE]}/been-there")
+            helpers = r.json() if r.status_code == 200 else []
+            check(r.status_code == 200 and len(helpers) >= 2, f"{len(helpers)} helpers in {MATCH_CODE}", f"{r.status_code}")
+            check(all("email" not in h and h["took"] for h in helpers), "helpers show their term, never an email")
+            r = c.put(f"/courses/{ids[MATCH_CODE]}/help", json={"open_to_help": True})
+            check(r.status_code == 409, "can't offer help while the course is running", f"{r.status_code}")
+            h = next((x for x in helpers if x["connection"] == "none"), None)
+            if h is None:
+                print("       skipped ask: every helper already has a connection with the actor")
+            else:
+                url = f"/courses/{ids[MATCH_CODE]}/been-there/{h['user_id']}/ask"
+                r = c.post(url, json={"message": "Text me at 617-555-0100"})
+                check(r.status_code == 422, "question carrying a phone number is blocked", f"{r.status_code}")
+                r = c.post(url, json={"message": f"Hi {h['full_name'].split()[0]}, what helped you most in {MATCH_CODE}?"})
+                created_ask = r.json().get("id")
+                want = "connected" if h["is_demo"] else "pending"
+                check(r.status_code == 200 and r.json()["status"] == want, f"ask {h['full_name']} ({want})", f"{r.status_code}")
     finally:
         settings.admin_emails = original_admins
         app.dependency_overrides.clear()
         print("\nCleanup")
-        if created_connection:
-            db.execute("delete from public.connections where id = %s", (created_connection,))
-            check(db.execute("select 1 from public.connections where id = %s", (created_connection,)).fetchone() is None,
-                  "test connection removed")
+        for cid in (created_connection, created_ask):
+            if cid:
+                db.execute("delete from public.connections where id = %s", (cid,))
+                check(db.execute("select 1 from public.connections where id = %s", (cid,)).fetchone() is None,
+                      "test connection removed")
         db.execute("delete from public.course_members where user_id = %s and course_id = %s",
                    (ACTOR.id, ids[JOIN_CODE]))
         for user_id, status in snapshot:
