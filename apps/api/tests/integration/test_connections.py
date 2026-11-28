@@ -173,7 +173,7 @@ def test_nudges_after_semester_end_and_shared_course(client, student, courses, d
     pack = client.get("/connections").json()
     assert pack["connected"][0]["course"]["my_membership"] == "alumni"
     kinds = [n["kind"] for n in pack["nudges"]]
-    assert kinds[0] == "catch_up" and "Catch up with Bob" in pack["nudges"][0]["text"]
+    assert kinds == ["catch_up"] and "Catch up with Bob" in pack["nudges"][0]["text"]  # one nudge per person
 
 
 def test_pulse_is_members_only_and_anonymized(client, student, courses):
