@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api, ApiError, type Course, type Match, type Me } from "@/lib/api";
+import { api, ApiError, type Course, type Helper, type Match, type Me } from "@/lib/api";
 import { useRequireSession } from "@/lib/useSession";
+import { BeenThereList, HelpOffer } from "@/components/BeenThere";
 import { ClassPulse } from "@/components/ClassPulse";
 import { LeaveCourse } from "@/components/LeaveCourse";
 import { MatchCard } from "@/components/MatchCard";
@@ -25,6 +26,8 @@ export default function CourseMatchesPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminBusy, setAdminBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const [tab, setTab] = useState<"classmates" | "been-there">("classmates");
+  const [helpers, setHelpers] = useState<Helper[] | null>(null);
 
   useEffect(() => {
     if (!session) return;
@@ -49,6 +52,8 @@ export default function CourseMatchesPage() {
     api<Course[]>("/courses")
       .then((cs) => setCourse(cs.find((c) => c.id === id) ?? null))
       .catch(() => {});
+    setHelpers(null);
+    api<Helper[]>(`/courses/${id}/been-there`).then(setHelpers).catch(() => setHelpers([]));
     api<Match[]>(`/courses/${id}/matches`)
       .then((matches) => setState({ kind: "ready", matches }))
       .catch((e: Error) => {
@@ -61,6 +66,11 @@ export default function CourseMatchesPage() {
   if (!session) return null;
 
   const alumni = course?.membership === "alumni";
+  const showClassmates = alumni || tab === "classmates";
+  const tabs: { key: typeof tab; label: string; count: number | null }[] = [
+    { key: "classmates", label: "Classmates", count: state.kind === "ready" ? state.matches.length : null },
+    { key: "been-there", label: "Been there", count: helpers ? helpers.length : null },
+  ];
 
   const demoControls = isAdmin && course?.joined && (
     <div
@@ -141,8 +151,36 @@ export default function CourseMatchesPage() {
       )}
 
       <main className="mx-auto flex max-w-5xl flex-col gap-4 px-4 pb-16 pt-7 sm:px-6">
+        {course?.joined && alumni && <HelpOffer course={course} onChange={setCourse} />}
         {course?.joined && <ClassPulse courseId={id} code={course.code} alumni={alumni} />}
-        {state.kind === "loading" && (
+        {course?.joined && !alumni && (
+          <div role="tablist" aria-label="Who to meet in this course" className="flex gap-1 self-start rounded-xl border border-line bg-white p-1">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                role="tab"
+                aria-selected={tab === t.key}
+                onClick={() => setTab(t.key)}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors ${
+                  tab === t.key ? "bg-ink text-white" : "text-muted hover:text-ink"
+                }`}
+              >
+                {t.key === "been-there" && (
+                  <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-2">
+                    <path d="M22 10L12 5 2 10l10 5 10-5z" strokeLinejoin="round" />
+                    <path d="M6 12v5c3 2 9 2 12 0v-5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+                {t.label}
+                {t.count !== null && t.count > 0 && (
+                  <span className={`rounded-full px-1.5 text-xs tabular-nums ${tab === t.key ? "bg-white/20" : "bg-sand"}`}>{t.count}</span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+        {course?.joined && !alumni && tab === "been-there" && <BeenThereList courseId={id} code={course.code} helpers={helpers} />}
+        {showClassmates && state.kind === "loading" && (
           <div className="flex flex-col gap-4">
             {[0, 1].map((i) => (
               <div key={i} aria-hidden="true" className="flex animate-pulse flex-col gap-4 rounded-2xl border border-line bg-white p-6">
@@ -164,7 +202,7 @@ export default function CourseMatchesPage() {
           </div>
         )}
 
-        {state.kind === "needs-profile" && (
+        {showClassmates && state.kind === "needs-profile" && (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-white px-6 py-10 text-center">
             <p className="text-lg font-semibold">Add your interests and goals first.</p>
             <p className="max-w-sm text-sm text-muted">We match classmates on interests and goals, so we need yours before we can find anyone.</p>
@@ -174,7 +212,7 @@ export default function CourseMatchesPage() {
           </div>
         )}
 
-        {state.kind === "not-member" && (
+        {showClassmates && state.kind === "not-member" && (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-white px-6 py-10 text-center">
             <p className="text-lg font-semibold">Join this course to see classmates.</p>
             <Link href="/courses" className="mt-1 rounded-lg border border-field bg-white px-4 py-3 text-sm font-semibold">
@@ -183,11 +221,11 @@ export default function CourseMatchesPage() {
           </div>
         )}
 
-        {state.kind === "error" && (
+        {showClassmates && state.kind === "error" && (
           <p role="alert" className="rounded-xl border border-[#ead9a6] bg-[#fdf6e3] p-4 text-sm text-[#4a3c0b]">{state.message}</p>
         )}
 
-        {state.kind === "ready" && state.matches.length === 0 && (
+        {showClassmates && state.kind === "ready" && state.matches.length === 0 && (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-white px-6 py-10 text-center">
             <PawIcon className="h-10 w-10 fill-[#e3b5bd]" />
             <p className="max-w-md text-sm leading-relaxed text-muted">
@@ -196,7 +234,7 @@ export default function CourseMatchesPage() {
           </div>
         )}
 
-        {state.kind === "ready" && state.matches.length > 0 && (
+        {showClassmates && state.kind === "ready" && state.matches.length > 0 && (
           <>
             {alumni && <h2 className="font-display text-xl font-semibold">Your {course?.code} pack</h2>}
             <ul className="flex flex-col gap-4">

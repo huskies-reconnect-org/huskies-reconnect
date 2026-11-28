@@ -22,7 +22,7 @@ type Draft =
   | { kind: "error"; message: string };
 
 /** Reveals `full` a few characters at a time, then hands it over for editing. */
-function useTypedText(full: string | null): { text: string; typing: boolean } {
+export function useTypedText(full: string | null): { text: string; typing: boolean } {
   const [shown, setShown] = useState(0);
 
   useEffect(() => {

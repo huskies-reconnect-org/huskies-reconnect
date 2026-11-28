@@ -34,6 +34,8 @@ Simplified or preloaded pieces are fine where they don't weaken that flow. Progr
 13. [x] **Demo starting pack + real-only Impact:** presenter's pack pre-filled with demo students (Jordan/Priya from CS5200, Daniel/Ethan from CS5100, Aisha's request waiting); Impact excludes demo students everywhere; catch-up nudges sort first.
    - [x] Poornima approved → #46 merged, starting pack seeded on production (Nov 28)
    - [ ] Pilot week: Poornima invites 15–25 real NU classmates to sign up before Dec 5 (real Impact numbers)
+14. [ ] **Been there** (#48): students who finished a course opt in to help the next class; current students see them in a "Been there" tab on the course page and ask via an AI-drafted question sent as a consent request. Not in the Pack page (Poornima: keep Pack uncluttered).
+   - [ ] Poornima approves → apply migration `20261129010000_course_members_help.sql`, re-seed demo students (adds Spring 2026 helpers), merge, reset pack
 
 ## Deliberately out of scope for Dec 5
 - LangGraph pipeline orchestration and LangSmith tracing
