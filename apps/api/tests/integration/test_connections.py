@@ -173,7 +173,7 @@ def test_nudges_after_semester_end_and_shared_course(client, student, courses, d
     pack = client.get("/connections").json()
     assert pack["connected"][0]["course"]["my_membership"] == "alumni"
     kinds = [n["kind"] for n in pack["nudges"]]
-    assert kinds[0] == "catch_up" and "Catch up with Bob" in pack["nudges"][0]["text"]
+    assert kinds == ["catch_up"] and "Catch up with Bob" in pack["nudges"][0]["text"]  # one nudge per person
 
 
 def test_pulse_is_members_only_and_anonymized(client, student, courses):
@@ -194,11 +194,12 @@ def test_pulse_is_members_only_and_anonymized(client, student, courses):
 def test_impact_admin_only(client, student, courses, db, monkeypatch):
     c = courses["CS5100"]
     alice, bob = student("Alice", c), student("Bob", c)
-    student("Maya", c, demo=True)
+    maya = student("Maya", c, demo=True)
     client.login(alice)
     cid = connect(client, c, bob).json()["id"]
     client.login(bob)
     client.post(f"/connections/{cid}/accept")
+    connect(client, c, maya)  # demo student: accepted instantly, but never counted as traction
     assert client.get("/admin/impact").status_code == 403
     email = db.execute("select email from public.users where id = %s", (bob,)).fetchone()[0]
     monkeypatch.setattr(get_settings(), "admin_emails", email)
@@ -207,4 +208,4 @@ def test_impact_admin_only(client, student, courses, db, monkeypatch):
     assert i["students"] == 2 and i["demo_students"] == 1
     assert i["requests_sent"] == 1 and i["connections"] == 1 and i["acceptance_rate"] == 1.0
     assert i["outlived_semester"] == 1
-    assert i["top_courses"][0] == {"code": "CS5100", "members": 3, "connections": 1}
+    assert i["top_courses"][0] == {"code": "CS5100", "members": 2, "connections": 1}

@@ -56,7 +56,7 @@ export default function ImpactPage() {
               note={`${data.profiles_complete} with a matchable profile`} />
             <Tile label="Courses in use" value={String(data.courses_in_use)} />
             <Tile label="Pairs sharing 2+ courses" value={String(data.cross_course)} note="Connections that keep meeting again" />
-            <Tile label="Demo students" value={String(data.demo_students)} note="Seeded for the showcase, labeled in the app" />
+            <Tile label="Demo students" value={String(data.demo_students)} note="Seeded for the showcase. Not counted anywhere on this page." />
           </section>
 
           {data.top_courses.length > 0 && (
