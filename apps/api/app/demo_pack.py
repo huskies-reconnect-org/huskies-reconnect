@@ -11,6 +11,8 @@ Baseline:
     which gives "You and Daniel are both in CS6120 now."
   * CS5100: Aisha has sent a request with a note, so Accept can be shown live.
   * Maya is left alone: she is the live "Send to Maya" step.
+Reset also clears the presenter's own "Been there" offers, and removes questions asked
+to demo helpers (they're demo students, so clear() already covers them).
 """
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -102,6 +104,10 @@ async def reset(conn: psycopg.AsyncConnection, me: str, first: str, *, empty: bo
     Returns (removed, created). Real students' connections are never touched."""
     async with conn.transaction():
         removed = await clear(conn, me)
+        # Withdraw any "Been there" offer made on stage, so the opt-in card shows again.
+        await conn.execute(
+            "update public.course_members set open_to_help = false, help_note = null where user_id = %s and open_to_help",
+            (me,))
         if empty:
             return removed, 0
         courses = dict(await (await conn.execute(

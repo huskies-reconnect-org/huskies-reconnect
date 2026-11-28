@@ -163,12 +163,6 @@ async def connect(
     """Ask a classmate to connect. Idempotent; if they already asked you, this accepts."""
     if str(classmate_id) == me:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "You can't connect with yourself")
-    message = (body.message or "").strip() or None
-    if message:
-        verdict = check_message(message)
-        if not verdict.ok:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, _REASON_TEXT.get(verdict.reason, "Edit your message and try again."))
-
     row = await (await conn.execute(
         """select exists (select 1 from public.courses where id = %(c)s),
                   (select status from public.course_members where course_id = %(c)s and user_id = %(me)s),
@@ -182,16 +176,31 @@ async def connect(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Join this course to connect with classmates")
     if their_status is None or their_status != my_status:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Classmate not found in this course")
+    return await request_connection(conn, me, str(classmate_id), course_id, body.message, bool(their_demo))
+
+
+async def request_connection(conn: AsyncConnection, me: str, them: str, course_id: UUID,
+                             message: str | None, their_demo: bool) -> Connection:
+    """Create (or settle) the one connection row between two students. The caller has already
+    checked they're allowed to reach each other. Mutual interest accepts; a request I declined
+    earlier restarts from me; anything else is left as it is."""
+    if them == me:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "You can't connect with yourself")
+    message = (message or "").strip() or None
+    if message:
+        verdict = check_message(message)
+        if not verdict.ok:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, _REASON_TEXT.get(verdict.reason, "Edit your message and try again."))
 
     async with conn.transaction():
         existing = await (await conn.execute(
             """select id, requester_id::text, status from public.connections
                 where least(requester_id, addressee_id) = least(%(me)s::uuid, %(them)s::uuid)
                   and greatest(requester_id, addressee_id) = greatest(%(me)s::uuid, %(them)s::uuid)
-                for update""", {"me": me, "them": classmate_id})).fetchone()
+                for update""", {"me": me, "them": them})).fetchone()
         if existing:
             cid, requester, state = existing
-            they_asked = requester == str(classmate_id)
+            they_asked = requester == them
             if state == "pending" and they_asked:
                 # Mutual interest: their pending request becomes a connection.
                 await conn.execute("update public.connections set status = 'accepted', responded_at = now() where id = %s", (cid,))
@@ -200,7 +209,7 @@ async def connect(
                 await conn.execute(
                     """update public.connections set requester_id = %s, addressee_id = %s, course_id = %s,
                               message = %s, status = 'pending', created_at = now(), responded_at = null
-                        where id = %s""", (me, classmate_id, course_id, message, cid))
+                        where id = %s""", (me, them, course_id, message, cid))
             # Otherwise (already connected, or my own request is outstanding): nothing changes.
             return await _one(conn, me, cid)
 
@@ -211,7 +220,7 @@ async def connect(
                values (%(me)s, %(them)s, %(c)s, %(msg)s,
                        case when %(demo)s then 'accepted' else 'pending' end,
                        case when %(demo)s then now() end) returning id""",
-            {"me": me, "them": classmate_id, "c": course_id, "msg": message, "demo": bool(their_demo)})).fetchone())[0]
+            {"me": me, "them": them, "c": course_id, "msg": message, "demo": their_demo})).fetchone())[0]
         return await _one(conn, me, cid)
 
 
