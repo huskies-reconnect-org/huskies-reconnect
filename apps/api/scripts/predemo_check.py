@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import httpx  # noqa: E402
 import psycopg  # noqa: E402
 
-from app import demo_seed  # noqa: E402
+from app import demo_pack, demo_seed  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.embeddings import embedding_tag  # noqa: E402
 
@@ -102,12 +102,24 @@ def main() -> int:
                      "min": s.match_min_similarity}).fetchone()[0]
                 check(n_matches >= 2, f"presenter has {n_matches} matches in {DEMO_COURSE} (want 2+)",
                       "make interests/goals more specific to AI/ML topics in /profile")
-                leftover = c.execute(
-                    """select count(*) from public.connections x join public.users d on d.is_demo
+                pairs = dict(c.execute(
+                    """select d.email, x.status from public.connections x join public.users d on d.is_demo
                           and d.id = case when x.requester_id = %(me)s then x.addressee_id else x.requester_id end
-                        where %(me)s in (x.requester_id, x.addressee_id)""", {"me": uid}).fetchone()[0]
-                check(leftover == 0, f"no leftover connections with demo students ({leftover})",
-                      f"python scripts/reset_demo_connections.py --presenter {args.presenter} --yes")
+                        where %(me)s in (x.requester_id, x.addressee_id)""", {"me": uid}).fetchall())
+                reset = f"python scripts/reset_demo_connections.py --presenter {args.presenter} --yes"
+                maya = next(st.email for st in demo_seed.STUDENTS if st.slug == demo_pack.LIVE_DEMO_SLUG)
+                check(maya not in pairs, "Maya is not connected yet, so 'Send to Maya' works", reset)
+                want = {st.email: ("accepted" if b.accepted else "pending")
+                        for b in demo_pack.BASELINE for st in demo_seed.STUDENTS if st.slug == b.slug}
+                check(pairs == want, f"starting pack in place ({sum(v == 'accepted' for v in pairs.values())} "
+                      f"connected, {sum(v == 'pending' for v in pairs.values())} waiting; want 4 and 1)", reset)
+                past = c.execute(
+                    """select m.status from public.course_members m join public.courses co on co.id = m.course_id
+                        where m.user_id = %s and co.code = 'CS5200' and co.term = %s""",
+                    (uid, demo_pack.TERM)).fetchone()
+                check(past is not None and past[0] == "alumni",
+                      "presenter is in the CS5200 alumni group (gives 'CS5200 has ended. Catch up with Jordan?')",
+                      "keep CS5200 joined and ended; don't press 'Undo semester end' on CS5200")
 
     print("\nReminders: Gemini free tier = 15 drafts/min for the whole app; don't spam Regenerate.")
     print(f"\n{'GO' if not problems else 'NO-GO'}")

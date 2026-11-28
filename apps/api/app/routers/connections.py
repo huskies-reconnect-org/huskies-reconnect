@@ -287,4 +287,5 @@ async def pack(me: str = Depends(get_current_user_id), conn: AsyncConnection = D
         elif r["status"] == "pending":
             incoming.append(_to_connection(r, me_row))
         # Requests I declined stay hidden.
+    nudges.sort(key=lambda n: n.kind != "catch_up")  # reconnecting after a course ends leads; stable otherwise
     return Pack(incoming=incoming, outgoing=outgoing, connected=connected, nudges=nudges[:4])

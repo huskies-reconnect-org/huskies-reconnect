@@ -74,7 +74,8 @@ class Impact(BaseModel):
 
 @router.get("/admin/impact", response_model=Impact)
 async def impact(_: str = Depends(require_admin), conn: AsyncConnection = Depends(get_conn)) -> Impact:
-    """Traction numbers for the pitch. Admins only (ADMIN_EMAILS)."""
+    """Traction numbers for the pitch. Admins only (ADMIN_EMAILS). Real students only:
+    demo students, their memberships and any connection involving one are left out."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             """select count(*) filter (where not is_demo) as students,
@@ -82,7 +83,9 @@ async def impact(_: str = Depends(require_admin), conn: AsyncConnection = Depend
                       count(*) filter (where is_demo) as demo_students
                  from public.users""")
         users = await cur.fetchone()
-        await cur.execute("select count(distinct course_id) as n from public.course_members")
+        await cur.execute(
+            """select count(distinct m.course_id) as n from public.course_members m
+                 join public.users u on u.id = m.user_id and not u.is_demo""")
         courses = (await cur.fetchone())["n"]
         await cur.execute(
             """select count(*) as sent,
@@ -97,12 +100,18 @@ async def impact(_: str = Depends(require_admin), conn: AsyncConnection = Depend
                           select count(*) from public.course_members a join public.course_members b
                               on b.course_id = a.course_id and b.user_id = c.addressee_id
                            where a.user_id = c.requester_id) > 1) as cross_course
-                 from public.connections c""")
+                 from public.connections c
+                 join public.users r on r.id = c.requester_id and not r.is_demo
+                 join public.users a on a.id = c.addressee_id and not a.is_demo""")
         c = await cur.fetchone()
         await cur.execute(
             """select co.code, count(distinct m.user_id) as members,
-                      (select count(*) from public.connections x where x.course_id = co.id and x.status = 'accepted') as connections
+                      (select count(*) from public.connections x
+                         join public.users r on r.id = x.requester_id and not r.is_demo
+                         join public.users a on a.id = x.addressee_id and not a.is_demo
+                        where x.course_id = co.id and x.status = 'accepted') as connections
                  from public.courses co join public.course_members m on m.course_id = co.id
+                 join public.users u on u.id = m.user_id and not u.is_demo
                 group by co.id, co.code order by connections desc, members desc, co.code limit 5""")
         top = await cur.fetchall()
     return Impact(
