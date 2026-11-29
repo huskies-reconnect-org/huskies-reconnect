@@ -36,6 +36,7 @@ Simplified or preloaded pieces are fine where they don't weaken that flow. Progr
    - [ ] Pilot week: Poornima invites 15–25 real NU classmates to sign up before Dec 5 (real Impact numbers)
 14. [x] **Been there** (#48): students who finished a course opt in to help the next class; current students see them in a "Been there" tab on the course page and ask via an AI-drafted question sent as a consent request. Not in the Pack page (Poornima: keep Pack uncluttered).
    - [x] Poornima approved → migration applied, #48 merged, demo students re-seeded (11), pack reset (Nov 28)
+15. [x] **Review fixes (#50, live Nov 28):** centered header links, course search, Been there switch above the pulse, tap a pulse theme to see who, catch-up drafts for connected pairs below the match bar, 3 waiting requests in the starting pack
 
 ## Deliberately out of scope for Dec 5
 - LangGraph pipeline orchestration and LangSmith tracing
