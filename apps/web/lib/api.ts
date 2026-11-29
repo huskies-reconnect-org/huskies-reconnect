@@ -164,6 +164,7 @@ export type PulsePerson = {
 };
 
 export type Impact = {
+  scope: "live" | "simulation";
   students: number;
   profiles_complete: number;
   demo_students: number;
