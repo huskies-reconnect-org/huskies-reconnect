@@ -73,3 +73,9 @@ def class_pulse(profiles: list[tuple[str | None, str | None]], min_count: int = 
         ranked = sorted(((n, label) for label, n in counts.items() if n >= min_count), reverse=True)
         return [{"label": label, "count": n} for n, label in ranked]
     return {"interests": count(INTEREST_THEMES, 0), "goals": count(GOAL_THEMES, 1)}
+
+
+def has_theme(text: str | None, kind: str, label: str) -> bool:
+    """Does this interests (kind="interests") or goals (kind="goals") text mention the theme?"""
+    themes = dict(INTEREST_THEMES if kind == "interests" else GOAL_THEMES)
+    return label in themes and bool(themes[label].search(text or ""))

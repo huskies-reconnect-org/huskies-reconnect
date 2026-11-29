@@ -10,6 +10,7 @@ export default function CoursesPage() {
   const [courses, setCourses] = useState<Course[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     if (!session) return;
@@ -33,8 +34,15 @@ export default function CoursesPage() {
 
   if (!session) return null;
 
-  const joined = courses?.filter((c) => c.joined) ?? [];
-  const others = courses?.filter((c) => !c.joined) ?? [];
+  // Matches "cs5100", "CS 5100", "5100" or words from the title, in any order.
+  const words = query.toLowerCase().replace(/([a-z])\s+(\d)/g, "$1$2").split(/\s+/).filter(Boolean);
+  const matches = (c: Course) => {
+    const hay = `${c.code} ${c.title}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  };
+  const shown = courses?.filter(matches) ?? [];
+  const joined = shown.filter((c) => c.joined);
+  const others = shown.filter((c) => !c.joined);
 
   return (
     <main className="mx-auto flex w-full flex-1 max-w-5xl flex-col gap-8 px-4 pb-16 pt-9 sm:px-6">
@@ -42,6 +50,29 @@ export default function CoursesPage() {
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Your Fall 2026 courses</h1>
         <p className="text-muted">Join the courses you&apos;re taking to find classmates worth meeting.</p>
       </header>
+
+      {courses && courses.length > 0 && (
+        <div className="relative">
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 fill-none stroke-muted stroke-2">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M16 16l4.5 4.5" strokeLinecap="round" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search courses, e.g. CS5100 or machine learning"
+            aria-label="Search courses"
+            className="min-h-12 w-full rounded-xl border border-field bg-white pl-12 pr-4 text-[15px] shadow-[0_1px_2px_rgba(26,26,26,0.04)] focus:border-ink focus:outline-none"
+          />
+        </div>
+      )}
+
+      {courses && words.length > 0 && shown.length === 0 && (
+        <p className="rounded-2xl border border-line bg-white px-5 py-8 text-center text-sm text-muted">
+          No courses match &ldquo;{query.trim()}&rdquo;. Try a course number like 5100, or a word from the title.
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="rounded-xl border border-[#ead9a6] bg-[#fdf6e3] p-4 text-sm text-[#4a3c0b]">{error}</p>

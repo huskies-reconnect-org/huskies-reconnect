@@ -114,6 +114,17 @@ def test_below_relevance_bar_is_409(client, gen, setup):
     assert gen.calls == []
 
 
+def test_connected_pair_below_bar_can_still_draft(client, gen, setup, db):
+    """A catch-up with someone already in your pack isn't held to the match threshold."""
+    course, _, student = setup
+    me, far = student("Alice", vec(1, 0)), student("Far", vec(0, 1))
+    db.execute("""insert into public.connections (requester_id, addressee_id, course_id, status)
+                  values (%s, %s, %s, 'accepted')""", (me, far, course))
+    client.login(me)
+    r = client.post(url(course, far))
+    assert r.status_code == 200 and r.json()["status"] == "ok"
+
+
 def test_classmate_in_other_course_is_404(client, gen, setup):
     course, other, student = setup
     me, elsewhere = student("Alice", vec(1, 0)), student("Else", vec(1, 0), course_id=other)

@@ -43,14 +43,14 @@ def test_baseline_pack(migrated_db, db, embedder, make_user, client):
     names = sorted(c["person"]["full_name"] for c in pack["connected"])
     assert names == ["Daniel Okafor", "Ethan Liu", "Jordan Kim", "Priya Raman"]
     assert all(c["person"]["is_demo"] for c in pack["connected"])
-    assert [c["person"]["full_name"] for c in pack["incoming"]] == ["Aisha Hassan"]
+    assert [c["person"]["full_name"] for c in pack["incoming"]] == ["Aisha Hassan", "Sofia Ramirez", "Lucas Moreau"]
     assert pack["incoming"][0]["message"].startswith("Hi Poornima!")
     assert [n["text"] for n in pack["nudges"]] == [
         "CS5200 has ended. Catch up with Jordan?",
         "CS5200 has ended. Catch up with Priya?",
         "You and Daniel are both in CS6120 now.",
     ]
-    assert client.get("/connections/summary").json() == {"incoming": 1, "connected": 4}
+    assert client.get("/connections/summary").json() == {"incoming": 3, "connected": 4}
 
     # Maya is untouched, so the live "Send to Maya" step still works.
     cs5100 = db.execute("select id::text from public.courses where code = 'CS5100' and term = '2026FA'").fetchone()[0]

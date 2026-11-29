@@ -149,6 +149,18 @@ export type Pulse = {
   goals: { label: string; count: number }[];
 };
 
+/** One of the classmates behind a pulse theme. */
+export type PulsePerson = {
+  user_id: string;
+  full_name: string | null;
+  major: string | null;
+  avatar_color: string | null;
+  avatar_badge: string | null;
+  is_demo: boolean;
+  is_me: boolean;
+  connection: "none" | "pending" | "connected";
+};
+
 export type Impact = {
   students: number;
   profiles_complete: number;

@@ -152,7 +152,6 @@ export default function CourseMatchesPage() {
 
       <main className="mx-auto flex max-w-5xl flex-col gap-4 px-4 pb-16 pt-7 sm:px-6">
         {course?.joined && alumni && <HelpOffer course={course} onChange={setCourse} />}
-        {course?.joined && <ClassPulse courseId={id} code={course.code} alumni={alumni} />}
         {course?.joined && !alumni && (
           <div role="tablist" aria-label="Who to meet in this course" className="flex gap-1 self-start rounded-xl border border-line bg-white p-1">
             {tabs.map((t) => (
@@ -180,6 +179,7 @@ export default function CourseMatchesPage() {
           </div>
         )}
         {course?.joined && !alumni && tab === "been-there" && <BeenThereList courseId={id} code={course.code} helpers={helpers} />}
+        {course?.joined && showClassmates && <ClassPulse courseId={id} code={course.code} alumni={alumni} />}
         {showClassmates && state.kind === "loading" && (
           <div className="flex flex-col gap-4">
             {[0, 1].map((i) => (

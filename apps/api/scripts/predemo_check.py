@@ -118,8 +118,9 @@ def main() -> int:
                 check(maya not in pairs, "Maya is not connected yet, so 'Send to Maya' works", reset)
                 want = {st.email: ("accepted" if b.accepted else "pending")
                         for b in demo_pack.BASELINE for st in demo_seed.STUDENTS if st.slug == b.slug}
-                check(pairs == want, f"starting pack in place ({sum(v == 'accepted' for v in pairs.values())} "
-                      f"connected, {sum(v == 'pending' for v in pairs.values())} waiting; want 4 and 1)", reset)
+                n = lambda d, v: sum(x == v for x in d.values())  # noqa: E731
+                check(pairs == want, f"starting pack in place ({n(pairs, 'accepted')} connected, "
+                      f"{n(pairs, 'pending')} waiting; want {n(want, 'accepted')} and {n(want, 'pending')})", reset)
                 past = c.execute(
                     """select m.status from public.course_members m join public.courses co on co.id = m.course_id
                         where m.user_id = %s and co.code = 'CS5200' and co.term = %s""",

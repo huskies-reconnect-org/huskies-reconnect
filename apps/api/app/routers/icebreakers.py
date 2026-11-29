@@ -50,7 +50,11 @@ _PAIR_SQL = """
            them.interests as them_interests, them.goals as them_goals,
            case when me.embedding is not null and them.embedding is not null
                      and me.embedding_model = them.embedding_model
-                then 1 - (me.embedding OPERATOR(extensions.<=>) them.embedding) end as similarity
+                then 1 - (me.embedding OPERATOR(extensions.<=>) them.embedding) end as similarity,
+           exists (select 1 from public.connections x
+                    where x.status = 'accepted'
+                      and least(x.requester_id, x.addressee_id) = least(me.id, %(them)s::uuid)
+                      and greatest(x.requester_id, x.addressee_id) = greatest(me.id, %(them)s::uuid)) as connected
       from public.courses c
       join public.users me on me.id = %(me)s
       left join public.course_members my on my.course_id = c.id and my.user_id = me.id
@@ -82,8 +86,10 @@ async def draft_icebreaker(
         raise HTTPException(status.HTTP_409_CONFLICT, "Complete your profile first")
     if not row["them_member"]:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Classmate not found in this course")
-    if row["similarity"] is None or row["similarity"] < get_settings().match_min_similarity:
-        # Only pairs that clear the relevance bar get an AI-drafted intro.
+    if not row["connected"] and (row["similarity"] is None
+                                 or row["similarity"] < get_settings().match_min_similarity):
+        # Only pairs that clear the relevance bar get an AI-drafted intro, unless they're
+        # already connected: then it's a catch-up, and the bar doesn't apply.
         raise HTTPException(status.HTTP_409_CONFLICT, "Not a match")
 
     _check_rate_limit(user_id)

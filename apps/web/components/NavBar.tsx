@@ -86,11 +86,12 @@ export function NavBar() {
 
   return (
     <nav className="border-b border-line bg-white/90 backdrop-blur">
-      <div className="flex w-full flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6 lg:px-10">
-        <Link href="/" className="group inline-flex min-h-11 items-center text-ink">
+      {/* Phone: logo and avatar on top, links centered below. Wider: logo | links centered | avatar. */}
+      <div className="grid w-full grid-cols-[1fr_auto] items-center gap-x-6 gap-y-1.5 px-4 py-3 sm:grid-cols-[1fr_auto_1fr] sm:px-6 lg:px-10">
+        <Link href="/" className="group inline-flex min-h-11 items-center justify-self-start text-ink">
           <Wordmark />
         </Link>
-        <div className="flex flex-1 gap-1">
+        <div className="col-span-2 row-start-2 flex justify-center gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-1">
           {LINKS.map((l) => {
             const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
             return (
@@ -113,7 +114,7 @@ export function NavBar() {
             );
           })}
         </div>
-        <div className="relative" ref={menuRef}>
+        <div className="relative col-start-2 row-start-1 justify-self-end sm:col-start-3" ref={menuRef}>
           <button
             onClick={() => setOpen((o) => !o)}
             aria-haspopup="menu"
