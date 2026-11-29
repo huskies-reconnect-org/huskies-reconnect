@@ -209,3 +209,29 @@ def test_impact_admin_only(client, student, courses, db, monkeypatch):
     assert i["requests_sent"] == 1 and i["connections"] == 1 and i["acceptance_rate"] == 1.0
     assert i["outlived_semester"] == 1
     assert i["top_courses"][0] == {"code": "CS5100", "members": 2, "connections": 1}
+
+
+def test_pulse_people_shows_who_is_behind_a_theme(client, student, courses, make_user):
+    c = courses["CS5100"]
+    me = student("Me", c, interests="NLP, robotics", goals="study group")
+    a = student("Ann", c, interests="language models", goals="research")
+    student("Ben", c, interests="robotics", goals="co-op")
+    student("Cal", c, interests="accounting", goals="study group")
+    client.login(me)
+    client.post(f"/courses/{c}/matches/{a}/connect")
+    client.login(a)
+    pack = client.get("/connections").json()
+    client.post(f"/connections/{pack['incoming'][0]['id']}/accept")
+
+    client.login(me)
+    url = f"/courses/{c}/pulse/people"
+    nlp = client.get(url, params={"kind": "interests", "label": "NLP & LLMs"}).json()
+    assert [(p["full_name"], p["connection"], p["is_me"]) for p in nlp] == [("Ann", "connected", False), ("Me", "none", True)]
+    assert "email" not in nlp[0] and "interests" not in nlp[0]
+    study = client.get(url, params={"kind": "goals", "label": "a study group"}).json()
+    assert [p["full_name"] for p in study] == ["Cal", "Me"]
+    # A theme the pulse hides (fewer than 2 students) stays hidden here too.
+    assert client.get(url, params={"kind": "goals", "label": "research"}).status_code == 404
+    assert client.get(url, params={"kind": "interests", "label": "Games"}).status_code == 404
+    client.login(make_user("outsider"))
+    assert client.get(url, params={"kind": "interests", "label": "NLP & LLMs"}).status_code == 403

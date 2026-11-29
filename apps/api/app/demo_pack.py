@@ -9,7 +9,7 @@ Baseline:
     so the pack opens on "CS5200 has ended. Catch up with Jordan?" (catch-ups sort first)
   * CS5100: Daniel and Ethan connected; Daniel is also in CS6120 with the presenter,
     which gives "You and Daniel are both in CS6120 now."
-  * CS5100: Aisha has sent a request with a note, so Accept can be shown live.
+  * CS5100: Aisha, Sofia and Lucas have sent requests with notes, so Accept can be shown live.
   * Maya is left alone: she is the live "Send to Maya" step.
 Reset also clears the presenter's own "Been there" offers, and removes questions asked
 to demo helpers (they're demo students, so clear() already covers them).
@@ -58,6 +58,14 @@ BASELINE: tuple[Seeded, ...] = (
     Seeded("ethan.liu", "CS5100", False, True,
            "Hi {first}, I'm putting together a hackathon team for an AI project. Interested?",
            _at(11, 3), _at(11, 4)),
+    Seeded("sofia.ramirez", "CS5100", False, False,
+           "Hi {first}, Sofia here from CS5100. I'm looking for one or two people to build a small "
+           "health-AI project with over winter break. Would you be up for it?",
+           _at(11, 26, 17), None),
+    Seeded("lucas.moreau", "CS5100", False, False,
+           "Hey {first}! I'm putting a team together for the January game jam. Your AI background would "
+           "be a great fit. Want to join us?",
+           _at(11, 25, 20), None),
     Seeded("aisha.hassan", "CS5100", False, False,
            "Hi {first}! I'm Aisha from CS5100. I saw you're into LLMs too. "
            "Want to start a reading group on LLM safety before the final?",

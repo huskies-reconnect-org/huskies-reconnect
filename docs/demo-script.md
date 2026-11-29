@@ -23,11 +23,11 @@ Live site: https://huskies-reconnect.vercel.app
 | 1 | *(no click)* | "Canvas shows you exactly who's in your class. When the semester ends, that's gone. Huskies Reconnect keeps those connections, and brings them back when they matter." |
 | 2 | **/login tab**: type a `@gmail.com` address → Get my code | "Only Northeastern students get in. This is checked on the server too, by a Supabase signup hook, not just here." Switch to the signed-in tab. |
 | 3 | **Edit profile** | "You describe your interests and goals. We turn that into an embedding with Gemini, a vector that captures meaning, so 'NLP' and 'language models' land close together." |
-| 4 | **Your courses** → **CS5100 → See classmates**. Point at the **CS5100 pulse** card | "Here's what the class is into and looking for. It's anonymous: a theme only shows when at least two classmates share it." |
+| 4 | **Your courses** (or search "5100") → **CS5100 → See classmates**. Tap **Research** on the **CS5100 pulse** card | "Here's what the class is into and looking for, and one tap shows who: everyone in CS5100 who wants to do research. A theme only shows once at least two classmates share it." |
 | 5 | Point at **Strong / Good / Possible**, **Why you match** and a **Demo profile** tag | "Classmates are ranked by how much you actually have in common, and every match says why: shared interests, shared goals. No black box. These are seeded demo students, and they're labeled honestly." |
 | 6 | **Draft intro** on **Maya** → **Send to Maya** | "It drafts a short intro from what you share, and every draft passes three safety layers. Then you send it as a connection request. Nobody's email is shown until both people say yes, and a 'not now' is never shown to the sender." Maya is a demo student, so she accepts instantly. |
 | 7 | Still on CS5100: the **Been there** tab → **Ask Rohan about CS5100** (third card) → **Send question** | "Every semester, students start a course knowing nobody who's taken it. These Huskies took CS5100 last spring and said they're happy to help. One tap drafts a specific question from what they offered to help with, and it goes through the same consent flow." |
-| 8 | **Pack** in the header (red badge = 1 waiting) | "Your pack is everyone you've connected with, by course: Maya just joined it. That's the network that's supposed to survive finals. And look at the top: **'CS5200 has ended. Catch up with Jordan?'** That class finished, but the connection didn't." Click **Draft a catch-up** once to show the reconnecting tone. Then on **Aisha's** request: **Accept and share contact**. "Consent both ways: Aisha only sees my email now." |
+| 8 | **Pack** in the header (red badge = 3 waiting) | "Your pack is everyone you've connected with, by course: Maya just joined it. That's the network that's supposed to survive finals. And look at the top: **'CS5200 has ended. Catch up with Jordan?'** That class finished, but the connection didn't." Click **Draft a catch-up** once to show the reconnecting tone. Then on **Aisha's** request (one of three waiting): **Accept and share contact**. "Consent both ways: Aisha only sees my email now." |
 | 9 | Back to **CS5100** → **Simulate semester end** (dashed "Demo controls" box) → type "the search project" → **Yes, I'll help** | "And here's the loop. When my semester ends, CS5100 becomes my alumni group, and I'm asked to help the next class. Next spring, I'm the one under Been there. Every semester adds helpers for the one after it." |
 | 10 | *(no click)* | "Match, connect with consent, ask someone who's been there, stay connected, reconnect at the right moment. Live on Vercel, Render, Supabase and Gemini." (If asked about traction or business model: **Impact** link on Home.) |
 
@@ -39,7 +39,7 @@ Live site: https://huskies-reconnect.vercel.app
    ```
    (`predemo_check.py` fails until the pack is back to its starting point.)
 
-**Your starting pack** (all demo students, labeled "Demo profile"): Jordan and Priya from CS5200 (ended), Daniel and Ethan from CS5100, and a request from Aisha waiting for you. Defined in `apps/api/app/demo_pack.py`. The **Impact** page never counts demo students, so its numbers are real students only.
+**Your starting pack** (all demo students, labeled "Demo profile"): Jordan and Priya from CS5200 (ended), Daniel and Ethan from CS5100, and requests from Aisha, Sofia and Lucas waiting for you. Defined in `apps/api/app/demo_pack.py`. The **Impact** page never counts demo students, so its numbers are real students only.
 
 ## If something goes wrong
 

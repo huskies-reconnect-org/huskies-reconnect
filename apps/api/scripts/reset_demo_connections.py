@@ -6,7 +6,8 @@
 
 Removes every connection between the presenter and demo students (so "Connect" shows
 again on Maya), then lays down the starting pack from app/demo_pack.py: Jordan and
-Priya from CS5200, Daniel and Ethan from CS5100, and a waiting request from Aisha.
+Priya from CS5200, Daniel and Ethan from CS5100, and waiting requests from Aisha,
+Sofia and Lucas.
 --empty skips the starting pack. Real students' connections are never changed.
 """
 import argparse

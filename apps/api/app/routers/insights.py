@@ -1,14 +1,15 @@
 """Class pulse for students and an impact view for admins. Aggregates only."""
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 from pydantic import BaseModel
 
 from app.db import get_conn
 from app.deps import get_current_user_id
-from app.insights import class_pulse
+from app.insights import class_pulse, has_theme
 from app.routers.admin import require_admin
 
 router = APIRouter(tags=["insights"])
@@ -51,6 +52,53 @@ async def pulse(course_id: UUID, me: str = Depends(get_current_user_id),
     themes = class_pulse(complete, MIN_GROUP)
     return Pulse(members=len(profiles), with_profiles=len(complete), connections=connections,
                  interests=themes["interests"], goals=themes["goals"])
+
+
+class PulsePerson(BaseModel):
+    user_id: UUID
+    full_name: str | None
+    major: str | None
+    avatar_color: str | None
+    avatar_badge: str | None
+    is_demo: bool
+    is_me: bool
+    connection: Literal["none", "pending", "connected"]
+
+
+@router.get("/courses/{course_id}/pulse/people", response_model=list[PulsePerson])
+async def pulse_people(course_id: UUID, kind: Literal["interests", "goals"], label: str = Query(max_length=60),
+                       me: str = Depends(get_current_user_id),
+                       conn: AsyncConnection = Depends(get_conn)) -> list[PulsePerson]:
+    """Who's behind one pulse theme ("who's into research?"). Same people and fields classmates
+    already see on profiles: members of your cohort only, and only for themes the pulse shows."""
+    my_status = await (await conn.execute(
+        "select status from public.course_members where course_id = %s and user_id = %s", (course_id, me))).fetchone()
+    if my_status is None:
+        exists = await (await conn.execute("select 1 from public.courses where id = %s", (course_id,))).fetchone()
+        raise HTTPException(status.HTTP_403_FORBIDDEN if exists else status.HTTP_404_NOT_FOUND,
+                            "Join this course to see its pulse" if exists else "Course not found")
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            """select u.id as user_id, u.full_name, u.major, u.avatar_color, u.avatar_badge, u.is_demo,
+                      u.interests, u.goals, u.id = %(me)s as is_me,
+                      (select case when x.status = 'declined' and x.requester_id <> %(me)s then null else x.status end
+                         from public.connections x
+                        where least(x.requester_id, x.addressee_id) = least(u.id, %(me)s::uuid)
+                          and greatest(x.requester_id, x.addressee_id) = greatest(u.id, %(me)s::uuid)) as link
+                 from public.course_members m join public.users u on u.id = m.user_id
+                where m.course_id = %(c)s and m.status = %(s)s and u.interests is not null and u.goals is not null""",
+            {"me": me, "c": course_id, "s": my_status[0]})
+        rows = await cur.fetchall()
+    people = [r for r in rows if has_theme(r[kind], kind, label)]
+    if len(people) < MIN_GROUP:  # the pulse doesn't show this theme, so neither do we
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such theme in this class")
+    people.sort(key=lambda r: (r["is_me"], r["link"] != "accepted", (r["full_name"] or "").lower()))
+    return [PulsePerson(**{k: r[k] for k in ("user_id", "full_name", "major", "avatar_color", "avatar_badge",
+                                              "is_demo", "is_me")},
+                        # A request I sent that they declined still reads as pending (silent declines);
+                        # one I declined doesn't follow them around.
+                        connection="connected" if r["link"] == "accepted" else "pending" if r["link"] else "none")
+            for r in people]
 
 
 class CourseImpact(BaseModel):
