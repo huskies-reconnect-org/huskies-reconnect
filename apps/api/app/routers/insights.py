@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from app.db import get_conn
 from app.deps import get_current_user_id
+from app.demo_sim import SIM_EMAIL_LIKE
 from app.insights import class_pulse, has_theme
 from app.routers.admin import require_admin
 
@@ -119,6 +120,7 @@ class CourseImpact(BaseModel):
 
 
 class Impact(BaseModel):
+    scope: Literal["live", "simulation"] = "live"
     students: int
     profiles_complete: int
     demo_students: int
@@ -131,49 +133,58 @@ class Impact(BaseModel):
     top_courses: list[CourseImpact]
 
 
+# Who counts: real students (live), or only the simulated cohort (app/demo_sim.py). Never mixed.
+_WHO = {"live": "not {u}.is_demo", "simulation": "{u}.email like %(sim)s"}
+
+
 @router.get("/admin/impact", response_model=Impact)
-async def impact(_: str = Depends(require_admin), conn: AsyncConnection = Depends(get_conn)) -> Impact:
-    """Traction numbers for the pitch. Admins only (ADMIN_EMAILS). Real students only:
-    demo students, their memberships and any connection involving one are left out."""
+async def impact(scope: Literal["live", "simulation"] = "live", _: str = Depends(require_admin),
+                 conn: AsyncConnection = Depends(get_conn)) -> Impact:
+    """Traction numbers for the pitch. Admins only (ADMIN_EMAILS).
+    live: real students only (demo students, their memberships and any connection involving one
+    are left out). simulation: only the labeled simulated cohort, to test the dashboard at scale."""
+    who = lambda u: _WHO[scope].format(u=u)  # noqa: E731
+    p = {"sim": SIM_EMAIL_LIKE}
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            """select count(*) filter (where not is_demo) as students,
-                      count(*) filter (where not is_demo and embedding is not null) as profiles_complete,
-                      count(*) filter (where is_demo) as demo_students
-                 from public.users""")
+            f"""select count(*) filter (where {who('u')}) as students,
+                       count(*) filter (where {who('u')} and u.interests is not null and u.goals is not null) as profiles_complete,
+                       count(*) filter (where u.is_demo and u.email not like %(sim)s) as demo_students
+                  from public.users u""", p)
         users = await cur.fetchone()
         await cur.execute(
-            """select count(distinct m.course_id) as n from public.course_members m
-                 join public.users u on u.id = m.user_id and not u.is_demo""")
+            f"""select count(distinct m.course_id) as n from public.course_members m
+                  join public.users u on u.id = m.user_id and {who('u')}""", p)
         courses = (await cur.fetchone())["n"]
         await cur.execute(
-            """select count(*) as sent,
-                      count(*) filter (where status = 'accepted') as accepted,
-                      count(*) filter (where status <> 'pending') as answered,
-                      count(*) filter (where status = 'accepted' and exists (
-                          select 1 from public.course_members a, public.course_members b
-                           where a.course_id = c.course_id and a.user_id = c.requester_id and a.status = 'alumni'
-                             and b.course_id = c.course_id and b.user_id = c.addressee_id and b.status = 'alumni'
-                      )) as outlived,
-                      count(*) filter (where status = 'accepted' and (
-                          select count(*) from public.course_members a join public.course_members b
-                              on b.course_id = a.course_id and b.user_id = c.addressee_id
-                           where a.user_id = c.requester_id) > 1) as cross_course
-                 from public.connections c
-                 join public.users r on r.id = c.requester_id and not r.is_demo
-                 join public.users a on a.id = c.addressee_id and not a.is_demo""")
+            f"""select count(*) as sent,
+                       count(*) filter (where status = 'accepted') as accepted,
+                       count(*) filter (where status <> 'pending') as answered,
+                       count(*) filter (where status = 'accepted' and exists (
+                           select 1 from public.course_members a, public.course_members b
+                            where a.course_id = c.course_id and a.user_id = c.requester_id and a.status = 'alumni'
+                              and b.course_id = c.course_id and b.user_id = c.addressee_id and b.status = 'alumni'
+                       )) as outlived,
+                       count(*) filter (where status = 'accepted' and (
+                           select count(*) from public.course_members a join public.course_members b
+                               on b.course_id = a.course_id and b.user_id = c.addressee_id
+                            where a.user_id = c.requester_id) > 1) as cross_course
+                  from public.connections c
+                  join public.users r on r.id = c.requester_id and {who('r')}
+                  join public.users a on a.id = c.addressee_id and {who('a')}""", p)
         c = await cur.fetchone()
         await cur.execute(
-            """select co.code, count(distinct m.user_id) as members,
-                      (select count(*) from public.connections x
-                         join public.users r on r.id = x.requester_id and not r.is_demo
-                         join public.users a on a.id = x.addressee_id and not a.is_demo
-                        where x.course_id = co.id and x.status = 'accepted') as connections
-                 from public.courses co join public.course_members m on m.course_id = co.id
-                 join public.users u on u.id = m.user_id and not u.is_demo
-                group by co.id, co.code order by connections desc, members desc, co.code limit 5""")
+            f"""select co.code, count(distinct m.user_id) as members,
+                       (select count(*) from public.connections x
+                          join public.users r on r.id = x.requester_id and {who('r')}
+                          join public.users a on a.id = x.addressee_id and {who('a')}
+                         where x.course_id = co.id and x.status = 'accepted') as connections
+                  from public.courses co join public.course_members m on m.course_id = co.id
+                  join public.users u on u.id = m.user_id and {who('u')}
+                 group by co.id, co.code order by connections desc, members desc, co.code limit 6""", p)
         top = await cur.fetchall()
     return Impact(
+        scope=scope,
         students=users["students"], profiles_complete=users["profiles_complete"], demo_students=users["demo_students"],
         courses_in_use=courses, requests_sent=c["sent"], connections=c["accepted"],
         acceptance_rate=(c["accepted"] / c["answered"]) if c["answered"] else None,

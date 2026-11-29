@@ -14,9 +14,23 @@ Live site: https://huskies-reconnect.vercel.app
 2. **Sign in ahead of time** in the browser you'll present from. Don't depend on a login email arriving on stage.
 3. Open two tabs: **Home** (signed in) and **/login** (to show the NU-only rule).
 4. Your profile should already mention specific AI/ML interests, and you should already be in **CS5100**, so matches appear (the check verifies both).
-5. Budget: Gemini's free tier allows **15 AI calls per minute for the whole app**. Plan on 4–5 drafts total (Draft intro, Ask Rohan, Draft a catch-up), and don't spam Regenerate. Connecting, Pack, pulse and Impact use no AI.
+5. Check **Impact → Simulated cohort** loads (seeded once with `python scripts/seed_sim.py --yes`; no AI calls). Write the **Live pilot** numbers into slide 6 of the deck on Dec 4.
+6. Budget: Gemini's free tier allows **15 AI calls per minute for the whole app**. Plan on 4–5 drafts total (Draft intro, Ask Rohan, Draft a catch-up), and don't spam Regenerate. Connecting, Pack, pulse and Impact use no AI.
 
-## The flow
+## Showcase version (4 minutes, matches slide 5 of the deck)
+
+For the Launch Lab slot: 10 minutes total, about 4 for the demo. Start already signed in, on Home.
+
+| # | Click | Say |
+|---|---|---|
+| 01 | **Courses** → CS5100 → tap **Research** on the pulse → **Draft intro** on Maya → **Send to Maya** | "One tap shows who's behind each theme. Every match says why, and every AI draft passes three safety checks. Maya is a demo student, so she accepts instantly; real students choose." |
+| 02 | **Been there** tab → **Ask Rohan about CS5100** → **Send question** | "Every semester, students start a course knowing nobody who's taken it. These Huskies took it last spring and offered to help." |
+| 03 | **Pack** → "CS5200 has ended. Catch up with Jordan?" → **Draft a catch-up** → **Email Jordan** | "The class ended; the connection didn't." (the moment that shows it works) |
+| 04 | Back to CS5100 → **Simulate semester end** → type "the search project" → **Yes, I'll help** | "Next spring, I'm the one under Been there. Every semester adds helpers for the next one." |
+
+If asked about numbers: **Impact** (link on Home) → **Live pilot** shows real students only; **Simulated cohort** is labeled test data (160 fictional students), never presented as usage.
+
+## The full flow (6 minutes, for longer slots)
 
 | # | Click | Say (short version) |
 |---|---|---|
