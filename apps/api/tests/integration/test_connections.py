@@ -218,7 +218,7 @@ def test_pulse_people_shows_who_is_behind_a_theme(client, student, courses, make
     student("Ben", c, interests="robotics", goals="co-op")
     student("Cal", c, interests="accounting", goals="study group")
     client.login(me)
-    client.post(f"/courses/{c}/matches/{a}/connect")
+    assert connect(client, c, a).status_code == 200
     client.login(a)
     pack = client.get("/connections").json()
     client.post(f"/connections/{pack['incoming'][0]['id']}/accept")
