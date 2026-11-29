@@ -227,9 +227,17 @@ def test_pulse_people_shows_who_is_behind_a_theme(client, student, courses, make
     url = f"/courses/{c}/pulse/people"
     nlp = client.get(url, params={"kind": "interests", "label": "NLP & LLMs"}).json()
     assert [(p["full_name"], p["connection"], p["is_me"]) for p in nlp] == [("Ann", "connected", False), ("Me", "none", True)]
-    assert "email" not in nlp[0] and "interests" not in nlp[0]
-    study = client.get(url, params={"kind": "goals", "label": "a study group"}).json()
-    assert [p["full_name"] for p in study] == ["Cal", "Me"]
+    assert nlp[0]["email"] and nlp[1]["email"] is None  # contact details only once connected
+    assert "interests" not in nlp[0]
+    cal = [p for p in client.get(url, params={"kind": "goals", "label": "a study group"}).json() if not p["is_me"]][0]
+    assert cal["full_name"] == "Cal" and cal["connection"] == "none" and cal["email"] is None
+    connect(client, c, cal["user_id"], "Want to study together?")
+    cal = client.get(url, params={"kind": "goals", "label": "a study group"}).json()[0]
+    assert cal["connection"] == "pending_out" and cal["email"] is None
+    client.login(cal["user_id"])
+    me_row = [p for p in client.get(url, params={"kind": "goals", "label": "a study group"}).json() if not p["is_me"]][0]
+    assert me_row["connection"] == "pending_in" and me_row["connection_id"]
+    client.login(me)
     # A theme the pulse hides (fewer than 2 students) stays hidden here too.
     assert client.get(url, params={"kind": "goals", "label": "research"}).status_code == 404
     assert client.get(url, params={"kind": "interests", "label": "Games"}).status_code == 404

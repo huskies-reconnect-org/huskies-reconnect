@@ -62,7 +62,9 @@ class PulsePerson(BaseModel):
     avatar_badge: str | None
     is_demo: bool
     is_me: bool
-    connection: Literal["none", "pending", "connected"]
+    connection: Literal["none", "pending_out", "pending_in", "connected"]
+    connection_id: UUID | None = None
+    email: str | None = None  # only once you're connected
 
 
 @router.get("/courses/{course_id}/pulse/people", response_model=list[PulsePerson])
@@ -80,12 +82,12 @@ async def pulse_people(course_id: UUID, kind: Literal["interests", "goals"], lab
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             """select u.id as user_id, u.full_name, u.major, u.avatar_color, u.avatar_badge, u.is_demo,
-                      u.interests, u.goals, u.id = %(me)s as is_me,
-                      (select case when x.status = 'declined' and x.requester_id <> %(me)s then null else x.status end
-                         from public.connections x
-                        where least(x.requester_id, x.addressee_id) = least(u.id, %(me)s::uuid)
-                          and greatest(x.requester_id, x.addressee_id) = greatest(u.id, %(me)s::uuid)) as link
+                      u.interests, u.goals, u.email, u.id = %(me)s as is_me,
+                      x.id as link_id, x.status as link, x.requester_id = %(me)s as i_asked
                  from public.course_members m join public.users u on u.id = m.user_id
+                 left join public.connections x
+                   on least(x.requester_id, x.addressee_id) = least(u.id, %(me)s::uuid)
+                  and greatest(x.requester_id, x.addressee_id) = greatest(u.id, %(me)s::uuid)
                 where m.course_id = %(c)s and m.status = %(s)s and u.interests is not null and u.goals is not null""",
             {"me": me, "c": course_id, "s": my_status[0]})
         rows = await cur.fetchall()
@@ -93,12 +95,21 @@ async def pulse_people(course_id: UUID, kind: Literal["interests", "goals"], lab
     if len(people) < MIN_GROUP:  # the pulse doesn't show this theme, so neither do we
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such theme in this class")
     people.sort(key=lambda r: (r["is_me"], r["link"] != "accepted", (r["full_name"] or "").lower()))
-    return [PulsePerson(**{k: r[k] for k in ("user_id", "full_name", "major", "avatar_color", "avatar_badge",
-                                              "is_demo", "is_me")},
-                        # A request I sent that they declined still reads as pending (silent declines);
-                        # one I declined doesn't follow them around.
-                        connection="connected" if r["link"] == "accepted" else "pending" if r["link"] else "none")
-            for r in people]
+    return [_pulse_person(r) for r in people]
+
+
+def _pulse_person(r: dict) -> PulsePerson:
+    link, state = r["link"], "none"
+    if link == "accepted":
+        state = "connected"
+    elif link == "pending" or (link == "declined" and r["i_asked"]):
+        # A request I sent that they declined still reads as pending (silent declines);
+        # one I declined doesn't follow them around.
+        state = "pending_out" if r["i_asked"] else "pending_in"
+    return PulsePerson(
+        **{k: r[k] for k in ("user_id", "full_name", "major", "avatar_color", "avatar_badge", "is_demo", "is_me")},
+        connection=state, connection_id=r["link_id"] if state != "none" else None,
+        email=r["email"] if state == "connected" else None)
 
 
 class CourseImpact(BaseModel):

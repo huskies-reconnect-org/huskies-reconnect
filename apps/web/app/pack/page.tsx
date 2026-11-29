@@ -35,10 +35,42 @@ function PersonHead({ c, size = "md" }: { c: Connection; size?: "sm" | "md" }) {
           {c.person.is_demo && <span className="rounded-md bg-sand px-1.5 py-0.5 text-xs font-normal text-muted">Demo profile</span>}
         </span>
         <span className="truncate text-sm text-muted">{c.person.major}</span>
+        {c.person.email && (
+          <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink">
+            <MailIcon className="h-3.5 w-3.5 shrink-0 text-muted" />
+            <span className="truncate select-all">{c.person.email}</span>
+          </span>
+        )}
       </div>
     </div>
   );
 }
+
+function MailIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className={`${className} fill-none stroke-current stroke-2`}>
+      <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Opens the student's mail app, addressed and (optionally) with a drafted message. */
+function EmailButton({ c, body, primary = false }: { c: Connection; body?: string; primary?: boolean }) {
+  if (!c.person.email) return null;
+  return (
+    <a
+      href={mailto(c, body)}
+      className={`inline-flex min-h-11 items-center gap-2 self-start rounded-lg px-4 text-sm font-semibold ${
+        primary ? "bg-husky text-white hover:bg-husky-deep" : "border border-field bg-white hover:border-ink"
+      }`}
+    >
+      <MailIcon />
+      Email {firstName(c.person.full_name)}
+    </a>
+  );
+}
+
+const DEMO_INBOX = "Demo profile: this address has no real inbox.";
 
 /** "CS5100 ended. Catch up with Maya?" with a one-tap AI draft in the right tone. */
 function NudgeCard({ n, c }: { n: Nudge; c: Connection | undefined }) {
@@ -80,11 +112,7 @@ function NudgeCard({ n, c }: { n: Nudge; c: Connection | undefined }) {
         <div className="flex flex-col gap-3 rounded-xl bg-cream p-4">
           <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{state.text}</p>
           <div className="flex flex-wrap gap-2.5">
-            {c?.person.email && !c.person.is_demo && (
-              <a href={mailto(c, state.text)} className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 text-sm font-semibold text-white">
-                Email {firstName(c.person.full_name)}
-              </a>
-            )}
+            {c && <EmailButton c={c} body={state.text} primary />}
             <button
               onClick={async () => { try { await navigator.clipboard.writeText(state.text); setCopied(true); } catch {} }}
               className="inline-flex min-h-11 items-center rounded-lg border border-field bg-white px-4 text-sm font-semibold"
@@ -93,6 +121,9 @@ function NudgeCard({ n, c }: { n: Nudge; c: Connection | undefined }) {
             </button>
             <button onClick={draft} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-muted hover:text-ink">Regenerate</button>
           </div>
+          <p className="text-xs text-muted">
+            Email opens your mail app with this message filled in.{c?.person.is_demo ? ` ${DEMO_INBOX}` : ""}
+          </p>
         </div>
       )}
     </li>
@@ -217,14 +248,8 @@ export default function PackPage() {
                       <PersonHead c={c} />
                       <Shared items={c.shared} />
                       {c.also_in.length > 0 && <p className="text-sm text-muted">Also in {c.also_in.join(", ")} with you</p>}
-                      {c.person.is_demo ? (
-                        <p className="text-xs text-muted">Demo student, so there&apos;s no real inbox.</p>
-                      ) : c.person.email && (
-                        <a href={mailto(c)} className="inline-flex min-h-11 items-center gap-2 self-start rounded-lg border border-field bg-white px-4 text-sm font-semibold hover:border-ink">
-                          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 fill-none stroke-current stroke-2"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" strokeLinejoin="round" /></svg>
-                          {c.person.email}
-                        </a>
-                      )}
+                      <EmailButton c={c} />
+                      {c.person.is_demo && <p className="text-xs text-muted">{DEMO_INBOX}</p>}
                     </li>
                   ))}
                 </ul>

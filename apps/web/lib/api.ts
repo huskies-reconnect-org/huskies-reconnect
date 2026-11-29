@@ -158,7 +158,9 @@ export type PulsePerson = {
   avatar_badge: string | null;
   is_demo: boolean;
   is_me: boolean;
-  connection: "none" | "pending" | "connected";
+  connection: "none" | "pending_out" | "pending_in" | "connected";
+  connection_id: string | null;
+  email: string | null; // only once you're connected
 };
 
 export type Impact = {
