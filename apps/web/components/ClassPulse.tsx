@@ -39,12 +39,13 @@ function PersonRow({ person, courseId, code }: { person: PulsePerson; courseId: 
     }
   }
 
-  const button = "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold disabled:opacity-50";
+  // On narrow screens the button wraps under the person, lined up with their name.
+  const button = "ml-[3.25rem] inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold disabled:opacity-50 sm:ml-0";
   return (
     <li className="flex flex-col gap-1.5 px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-3">
         <Avatar id={p.user_id} name={p.full_name} color={p.avatar_color} size="sm" />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-[11rem] flex-1 basis-0 flex-col">
           <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
             {p.is_me ? "You" : p.full_name ?? "Classmate"}
             {p.is_demo && <span className="rounded bg-sand px-1 text-[11px] font-normal text-muted">Demo profile</span>}
@@ -53,7 +54,7 @@ function PersonRow({ person, courseId, code }: { person: PulsePerson; courseId: 
             )}
           </span>
           {p.major && <span className="truncate text-xs text-muted">{p.major}</span>}
-          {p.email && <span className="truncate select-all text-xs text-ink">{p.email}</span>}
+          {p.email && <span className="min-w-0 break-all select-all text-xs text-ink">{p.email}</span>}
         </div>
         {!p.is_me && p.connection === "connected" && p.email && (
           <a href={`mailto:${p.email}?subject=${encodeURIComponent(`Hi from ${code}`)}`} className={`${button} border border-field bg-white hover:border-ink`}>

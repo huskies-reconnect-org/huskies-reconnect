@@ -27,7 +27,7 @@ function Shared({ items }: { items: string[] }) {
 
 function PersonHead({ c, size = "md" }: { c: Connection; size?: "sm" | "md" }) {
   return (
-    <div className="flex min-w-0 items-center gap-3.5">
+    <div className="flex min-w-0 max-w-full items-center gap-3.5">
       <Avatar id={c.person.user_id} name={c.person.full_name} color={c.person.avatar_color} badge={c.person.avatar_badge} size={size} />
       <div className="flex min-w-0 flex-col">
         <span className="flex flex-wrap items-center gap-2 font-semibold">
@@ -36,9 +36,9 @@ function PersonHead({ c, size = "md" }: { c: Connection; size?: "sm" | "md" }) {
         </span>
         <span className="truncate text-sm text-muted">{c.person.major}</span>
         {c.person.email && (
-          <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink">
-            <MailIcon className="h-3.5 w-3.5 shrink-0 text-muted" />
-            <span className="truncate select-all">{c.person.email}</span>
+          <span className="flex min-w-0 items-start gap-1.5 text-sm text-ink">
+            <MailIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />
+            <span className="min-w-0 break-all select-all">{c.person.email}</span>
           </span>
         )}
       </div>
