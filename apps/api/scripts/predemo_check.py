@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import httpx  # noqa: E402
 import psycopg  # noqa: E402
 
-from app import demo_pack, demo_seed  # noqa: E402
+from app import demo_pack, demo_seed, demo_sim  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.embeddings import embedding_tag  # noqa: E402
 
@@ -66,11 +66,16 @@ def main() -> int:
     with psycopg.connect(s.database_url, connect_timeout=15) as c:
         course_id = c.execute("select id from public.courses where code = %s and term = '2026FA'",
                               (DEMO_COURSE,)).fetchone()[0]
+        # Showcase demo students only; the simulated cohort (sim.NNN@) is checked separately.
         n, current = c.execute(
-            "select count(*), count(*) filter (where embedding_model = %s) from public.users where is_demo",
-            (tag,)).fetchone()
+            """select count(*), count(*) filter (where embedding_model = %s) from public.users
+                where is_demo and email not like %s""",
+            (tag, demo_sim.SIM_EMAIL_LIKE)).fetchone()
         check(n == len(demo_seed.STUDENTS) and current == n, f"{n} demo students, {current} with current embeddings",
               "python scripts/seed_demo.py --yes")
+        sims = c.execute("select count(*) from public.users where email like %s", (demo_sim.SIM_EMAIL_LIKE,)).fetchone()[0]
+        check(sims == demo_sim.N_STUDENTS, f"simulated cohort for Impact: {sims} students (want {demo_sim.N_STUDENTS})",
+              "python scripts/seed_sim.py --yes")
         statuses = dict(c.execute("select status, count(*) from public.course_members where course_id = %s group by 1",
                                   (course_id,)).fetchall())
         check(set(statuses) == {"active"}, f"{DEMO_COURSE} is mid-semester (statuses: {statuses})",
