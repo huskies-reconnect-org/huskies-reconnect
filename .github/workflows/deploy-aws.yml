@@ -1,0 +1,118 @@
+# Deploys the API to an AWS Lightsail container service. Setup: docs/aws-deploy.md.
+# Off until the repository variable AWS_DEPLOY_ENABLED is "true", so merges don't fail
+# before the AWS account and secrets exist. Render keeps running until we switch Vercel.
+name: Deploy API to AWS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["apps/api/**", ".github/workflows/deploy-aws.yml"]
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: vars.AWS_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      SERVICE: ${{ vars.LIGHTSAIL_SERVICE || 'huskies-api' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check every setting is present
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          API_DATABASE_URL: ${{ secrets.API_DATABASE_URL }}
+          API_SUPABASE_URL: ${{ secrets.API_SUPABASE_URL }}
+          API_GEMINI_API_KEY: ${{ secrets.API_GEMINI_API_KEY }}
+          API_ADMIN_EMAILS: ${{ secrets.API_ADMIN_EMAILS }}
+          API_CORS_ORIGINS: ${{ vars.API_CORS_ORIGINS }}
+        run: |
+          missing=""
+          for name in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY API_DATABASE_URL API_SUPABASE_URL API_GEMINI_API_KEY API_ADMIN_EMAILS API_CORS_ORIGINS; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing GitHub settings:$missing (see docs/aws-deploy.md, step 4)"
+            exit 1
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Install the Lightsail image uploader (lightsailctl, from AWS)
+        run: |
+          sudo curl -fsSL https://s3.us-west-2.amazonaws.com/lightsailctl/latest/linux-amd64/lightsailctl -o /usr/local/bin/lightsailctl
+          sudo chmod +x /usr/local/bin/lightsailctl
+
+      - name: Build the image
+        run: docker build --build-arg GIT_COMMIT=${{ github.sha }} -t huskies-api:${{ github.sha }} apps/api
+
+      - name: Upload the image to Lightsail
+        id: push
+        run: |
+          out=$(aws lightsail push-container-image --region "$AWS_REGION" --service-name "$SERVICE" \
+                --label api --image "huskies-api:${{ github.sha }}")
+          echo "$out"
+          image=$(echo "$out" | sed -n 's/.*Refer to this image as "\([^"]*\)".*/\1/p' | tail -1)
+          [ -n "$image" ] || { echo "::error::Couldn't read the uploaded image name"; exit 1; }
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy it
+        env:
+          IMAGE: ${{ steps.push.outputs.image }}
+          API_DATABASE_URL: ${{ secrets.API_DATABASE_URL }}
+          API_SUPABASE_URL: ${{ secrets.API_SUPABASE_URL }}
+          API_GEMINI_API_KEY: ${{ secrets.API_GEMINI_API_KEY }}
+          API_ADMIN_EMAILS: ${{ secrets.API_ADMIN_EMAILS }}
+          API_CORS_ORIGINS: ${{ vars.API_CORS_ORIGINS }}
+        run: |
+          umask 077
+          jq -n --arg image "$IMAGE" --arg commit "${{ github.sha }}" \
+                --arg db "$API_DATABASE_URL" --arg supa "$API_SUPABASE_URL" --arg gemini "$API_GEMINI_API_KEY" \
+                --arg admins "$API_ADMIN_EMAILS" --arg cors "$API_CORS_ORIGINS" \
+            '{api: {image: $image, ports: {"8000": "HTTP"}, environment: {
+                ENV: "production", GIT_COMMIT: $commit, DATABASE_URL: $db, SUPABASE_URL: $supa,
+                GEMINI_API_KEY: $gemini, ADMIN_EMAILS: $admins, CORS_ORIGINS: $cors}}}' > containers.json
+          jq -n '{containerName: "api", containerPort: 8000,
+                  healthCheck: {path: "/health", intervalSeconds: 10, timeoutSeconds: 5,
+                                healthyThreshold: 2, unhealthyThreshold: 3, successCodes: "200"}}' > endpoint.json
+          aws lightsail create-container-service-deployment --region "$AWS_REGION" --service-name "$SERVICE" \
+            --containers file://containers.json --public-endpoint file://endpoint.json \
+            --query 'containerService.state' --output text
+          rm -f containers.json
+
+      - name: Wait until the new version is live
+        run: |
+          want="${GITHUB_SHA::7}"
+          url=$(aws lightsail get-container-services --region "$AWS_REGION" --service-name "$SERVICE" \
+                --query 'containerServices[0].url' --output text)
+          url="${url%/}"
+          for i in $(seq 1 60); do
+            state=$(aws lightsail get-container-services --region "$AWS_REGION" --service-name "$SERVICE" \
+                    --query 'containerServices[0].state' --output text)
+            # Read the version even if readiness is degraded (503); the final check below needs a 200.
+            version=$(curl -sS --max-time 10 "$url/health/ready" 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true)
+            echo "service $state, running version '${version:-none}' (want $want)"
+            if [ "$state" = "RUNNING" ] && [ "$version" = "$want" ]; then
+              curl -fsS "$url/health/ready" || { echo "::error::New version is up but not ready (database / Supabase / Gemini settings?)"; exit 1; }
+              echo
+              echo "### API live on AWS: $url" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::The new version didn't go live in 20 minutes. Check Lightsail → huskies-api → Deployments → logs."
+          exit 1

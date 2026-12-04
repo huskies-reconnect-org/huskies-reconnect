@@ -35,25 +35,27 @@ def check(ok: bool, label: str, fix: str = "") -> None:
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--presenter", help="presenter's NU email (checks their profile and matches)")
+    p.add_argument("--api", default=API, help=f"API base URL to check (default {API}; e.g. the AWS Lightsail URL)")
     args = p.parse_args()
+    api = args.api.rstrip("/")
     s = get_settings()
 
     print("Services")
     t = time.monotonic()
     try:
-        r = httpx.get(f"{API}/health", timeout=120)
+        r = httpx.get(f"{api}/health", timeout=120)
         took = time.monotonic() - t
-        check(r.status_code == 200, f"Render API awake ({took:.1f}s{', was asleep' if took > 5 else ''})",
+        check(r.status_code == 200, f"API awake at {api} ({took:.1f}s{', was asleep' if took > 5 else ''})",
               "wait a minute and rerun")
-        ready = httpx.get(f"{API}/health/ready", timeout=30).json()
+        ready = httpx.get(f"{api}/health/ready", timeout=30).json()
         check(ready.get("status") == "ok", f"API ready: {ready.get('checks')}", "check Render env vars / logs")
     except httpx.HTTPError as e:
-        check(False, f"Render API reachable ({type(e).__name__})", "check the Render dashboard")
+        check(False, f"API reachable at {api} ({type(e).__name__})", "check the Render dashboard")
     try:
         r = httpx.get(f"{WEB}/login", timeout=30)
         # "Northeastern email" is the login form's field label; it survives restyles of the headline.
         check(r.status_code == 200 and "Northeastern email" in r.text, "Vercel login page loads")
-        r = httpx.options(f"{API}/me", timeout=30, headers={
+        r = httpx.options(f"{api}/me", timeout=30, headers={
             "Origin": WEB, "Access-Control-Request-Method": "GET",
             "Access-Control-Request-Headers": "authorization"})
         check(r.status_code == 200 and r.headers.get("access-control-allow-origin") == WEB,

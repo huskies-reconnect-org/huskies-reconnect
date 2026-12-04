@@ -1,0 +1,5 @@
+# Only requirements.txt and app/ go into the image. Never secrets or local envs.
+*
+!requirements.txt
+!app/
+**/__pycache__
