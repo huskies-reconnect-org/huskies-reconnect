@@ -103,10 +103,12 @@ jobs:
           for i in $(seq 1 60); do
             state=$(aws lightsail get-container-services --region "$AWS_REGION" --service-name "$SERVICE" \
                     --query 'containerServices[0].state' --output text)
-            version=$(curl -fsS --max-time 10 "$url/health/ready" 2>/dev/null | jq -r '.version // empty' || true)
+            # Read the version even if readiness is degraded (503); the final check below needs a 200.
+            version=$(curl -sS --max-time 10 "$url/health/ready" 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true)
             echo "service $state, running version '${version:-none}' (want $want)"
             if [ "$state" = "RUNNING" ] && [ "$version" = "$want" ]; then
-              curl -fsS "$url/health/ready"; echo
+              curl -fsS "$url/health/ready" || { echo "::error::New version is up but not ready (database / Supabase / Gemini settings?)"; exit 1; }
+              echo
               echo "### API live on AWS: $url" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi

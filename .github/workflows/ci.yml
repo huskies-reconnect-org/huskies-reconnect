@@ -81,4 +81,5 @@ jobs:
       - name: Runs as a non-root user and reports its commit
         run: |
           test "$(docker exec api id -u)" = "10001"
-          curl -fsS http://localhost:8000/health/ready | grep -q "\"version\":\"${GITHUB_SHA::7}\""
+          # No database in CI, so readiness is "degraded" (HTTP 503); the body still names the commit.
+          curl -sS http://localhost:8000/health/ready | tee /dev/stderr | grep -q "\"version\":\"${GITHUB_SHA::7}\""
