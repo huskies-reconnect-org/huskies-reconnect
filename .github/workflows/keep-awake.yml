@@ -1,0 +1,27 @@
+# Keeps the free Render API from sleeping (it sleeps after ~15 idle minutes and then
+# takes ~20 s to wake, which is what makes the site feel slow). Pings every 10 minutes.
+# GitHub can delay scheduled runs, so still run scripts/predemo_check.py before presenting.
+# Remove this file once the API moves to an always-on host.
+name: Keep API awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /health/ready
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 https://huskies-reconnect-api.onrender.com/health/ready) || code=000
+            echo "attempt $attempt: HTTP $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          exit 1
