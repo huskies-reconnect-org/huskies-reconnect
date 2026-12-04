@@ -114,3 +114,9 @@ Newest entries at the bottom. Each entry: date, what's done, how it was verified
 - Showcase deck built in the Launch Labs template style (10 slides, speaker notes with timings); demo script gains a 4-minute version matching the deck's demo slide.
 - **Simulated cohort (#54, live):** Poornima approved; merged, Render on `e47ff4c`, `seed_sim.py --yes` created 160 fictional students in Spring 2026 offerings of 6 courses with 327 requests (251 accepted). Verified on live data: Impact → Live pilot unchanged (4 students, 1 accepted connection), Simulated cohort shows 160 / 327 / 251, both views ~0.24 s; nothing students see changed (catalog Fall only, CS5100 still 10 members, same 3 Been there helpers). `smoke_live.py` ALL PASSED.
 - `predemo_check.py` was counting simulated students as showcase demo students (NO-GO); now counts only the 11 showcase students and checks the cohort separately. GO.
+
+## 2026-12-04 (AWS, prepared; not switched)
+- Poornima has AWS credits (free plan, USD 100) and wants the API off Render's sleeping free tier. App Runner closed to new customers (Apr 30, 2026), so the target is a Lightsail container service; only the API moves, Supabase and Vercel stay.
+- Added `apps/api/Dockerfile` (+ `.dockerignore`: only `requirements.txt` and `app/`), non-root, reports `GIT_COMMIT` on `/health/ready`; CI job builds the image and checks it starts; `deploy-aws.yml` builds, uploads and deploys to Lightsail, waits until the new commit is live; off until the repo variable `AWS_DEPLOY_ENABLED` is `true`. `predemo_check.py --api <url>` checks any copy. Step-by-step console guide in `docs/aws-deploy.md`.
+- Found: the keep-awake schedule (#56) never fired in its first hour (GitHub's scheduler), and the API was asleep again (26.5 s wake). Not reliable for the showcase on its own.
+- Render keeps serving the showcase; the website switches to AWS only after Dec 5 (step 7 of the guide).

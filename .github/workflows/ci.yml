@@ -61,3 +61,24 @@ jobs:
       - run: npm run lint
       - run: npx tsc --noEmit
       - run: npm run build
+
+  image:
+    name: API container image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image AWS Lightsail runs
+        run: docker build --build-arg GIT_COMMIT=${{ github.sha }} -t huskies-api:ci apps/api
+      - name: Start it and check /health
+        run: |
+          docker run -d --name api -p 8000:8000 -e ENV=ci huskies-api:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8000/health && exit 0
+            sleep 1
+          done
+          docker logs api
+          exit 1
+      - name: Runs as a non-root user and reports its commit
+        run: |
+          test "$(docker exec api id -u)" = "10001"
+          curl -fsS http://localhost:8000/health/ready | grep -q "\"version\":\"${GITHUB_SHA::7}\""
